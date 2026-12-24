@@ -25,6 +25,12 @@ jobs:
       url: ${{ steps.d.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Gắn mã phiên bản để trình duyệt không trộn file cũ trong bộ nhớ đệm với file mới
+      - run: |
+          v="${GITHUB_SHA::8}"
+          sed -i -E "s#\"(style\.css|app\.js)\"#\"\1?v=$v\"#" web/index.html
+          sed -i -E "s#\"((\./)?(config|filters|player|tts-worker)\.js)\"#\"\1?v=$v\"#" web/app.js web/player.js
+          test "$(grep -oh "?v=$v" web/index.html web/app.js web/player.js | wc -l)" = 6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
