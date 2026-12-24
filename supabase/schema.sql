@@ -71,6 +71,7 @@ create table if not exists public.library (
 create index if not exists library_story on public.library (story_id);
 
 alter table public.app_config enable row level security;
+alter table public.profiles add column if not exists display_name text; -- tên hồ sơ tự đặt; trống thì hiện tên đăng nhập
 alter table public.profiles   enable row level security;
 alter table public.stories    enable row level security;
 alter table public.chapters   enable row level security;
@@ -92,7 +93,7 @@ create trigger library_orphan after delete on public.library
 
 create or replace function public.my_profile() returns json
 language sql stable security definer set search_path = '' as $$
-  select json_build_object('username', username, 'is_admin', is_admin, 'voice', voice, 'rate', rate)
+  select json_build_object('username', username, 'display_name', display_name, 'is_admin', is_admin, 'voice', voice, 'rate', rate)
   from public.profiles where user_id = auth.uid();
 $$;
 
@@ -100,6 +101,16 @@ create or replace function public.save_prefs(p_voice text, p_rate numeric) retur
 language sql security definer set search_path = '' as $$
   update public.profiles set voice = left(p_voice, 200), rate = p_rate where user_id = auth.uid();
 $$;
+
+-- Đổi tên hồ sơ của chính mình; để trống thì quay về tên đăng nhập. Tên đăng nhập không đổi.
+create or replace function public.save_name(p_name text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_name text := nullif(btrim(regexp_replace(p_name, '\s+', ' ', 'g')), '');
+begin
+  if length(v_name) > 40 then raise exception 'Tên hồ sơ dài tối đa 40 ký tự.'; end if;
+  update public.profiles set display_name = v_name where user_id = auth.uid();
+  return v_name;
+end $$;
 
 create or replace function public.my_library(p_story bigint default null)
 returns table (id bigint, slug text, title text, author text, genres text, status text,
@@ -190,7 +201,7 @@ $$;
 
 create or replace function public.srv_users() returns json
 language sql stable security definer set search_path = '' as $$
-  select coalesce(json_agg(json_build_object('user_id', p.user_id, 'username', p.username, 'is_admin', p.is_admin,
+  select coalesce(json_agg(json_build_object('user_id', p.user_id, 'username', p.username, 'display_name', p.display_name, 'is_admin', p.is_admin,
     'created_at', p.created_at, 'stories', (select count(*) from public.library l where l.user_id = p.user_id))
     order by p.created_at), '[]') from public.profiles p;
 $$;
@@ -306,7 +317,7 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig, p.proname as name from pg_proc p
            where p.pronamespace = 'public'::regnamespace
-             and p.proname in ('my_profile', 'save_prefs', 'my_library', 'story_chapters', 'read_chapter',
+             and p.proname in ('my_profile', 'save_prefs', 'save_name', 'my_library', 'story_chapters', 'read_chapter',
                'save_progress', 'remove_story', 'retry_failed', 'crawl_tick', 'drop_orphan_story',
                'srv_config', 'srv_set_invite', 'srv_add_profile', 'srv_member', 'srv_users', 'srv_add_story',
                'srv_lease', 'srv_unlease', 'srv_next_job', 'srv_save_page', 'srv_save_chapter',

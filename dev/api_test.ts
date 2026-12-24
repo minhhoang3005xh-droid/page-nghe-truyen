@@ -194,6 +194,16 @@ Deno.test("toàn luồng: tài khoản, kéo truyện, tủ sách, đồng bộ,
       assertEquals((await rpc("my_profile", {}, khach)).data.voice, null);
     });
 
+    await t.step("tên hồ sơ: tự đổi tên mình, tối đa 40 ký tự, để trống thì về tên đăng nhập", async () => {
+      assertEquals((await rpc("save_name", { p_name: "  Bạn   Đọc \n Khuya " }, chu)).data, "Bạn Đọc Khuya");
+      const { data } = await rpc("my_profile", {}, chu);
+      assertEquals([data.username, data.display_name], ["chu_nha", "Bạn Đọc Khuya"]);
+      assertEquals((await rpc("my_profile", {}, khach)).data.display_name, null, "không đụng tới người khác");
+      assertEquals((await api({ action: "admin_list" }, chu)).data.users.map((u: Any) => u.display_name), ["Bạn Đọc Khuya", null]);
+      assertEquals((await rpc("save_name", { p_name: "x".repeat(41) }, chu)).status, 400);
+      assertEquals((await rpc("save_name", { p_name: "x" }, "")).status, 403, "chưa đăng nhập");
+      assertEquals((await rpc("save_name", { p_name: "  " }, chu)).data, null);
+    });
     await t.step("quản trị: đổi mã mời, đặt lại mật khẩu", async () => {
       const { users } = (await api({ action: "admin_list" }, chu)).data;
       const id = users.find((u: Any) => u.username === "khach").user_id;

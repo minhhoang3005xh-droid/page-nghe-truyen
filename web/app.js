@@ -30,6 +30,7 @@ const ICONS = {
   moon: "M20.7 14.6A9 9 0 0 1 9.4 3.3 9 9 0 1 0 20.7 14.6z",
   sun: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.9 3.5l2.8 2.8-1.4 1.4-2.8-2.8zM17.7 16.3l2.8 2.8-1.4 1.4-2.8-2.8zM19.1 3.5l1.4 1.4-2.8 2.8-1.4-1.4zM6.3 16.3l1.4 1.4-2.8 2.8-1.4-1.4z",
   prev: "M5 5h3v14H5zM20 5v14L9 12z", next: "M16 5h3v14h-3zM4 5v14l11-7z",
+  edit: "M4 16.6V20h3.4L17.8 9.6l-3.4-3.4zM20.4 7a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.5 1.5 3.4 3.4z",
   list: "M3 5h3v3H3zM8 5h13v3H8zM3 10.5h3v3H3zM8 10.5h13v3H8zM3 16h3v3H3zM8 16h13v3H8z",
 };
 function icon(name) {
@@ -252,7 +253,8 @@ async function libraryView(my) {
     const list = await rpc("my_library");
     if (my !== nav) return;
     show(
-      h("div", { class: "head" }, h("h1", {}, `Chào ${profile.username}`), h("div", { class: "row" },
+      h("div", { class: "head" }, h("h1", {}, `Chào ${profile.display_name ?? profile.username} `,
+        h("button", { class: "quiet edit", type: "button", "aria-label": "Sửa tên hồ sơ", title: "Sửa tên hồ sơ", onclick: () => nameDialog(draw) }, icon("edit"))), h("div", { class: "row" },
         h("a", { class: "btn", href: "#/tim" }, "Tìm truyện"), h("button", { class: "primary", onclick: createDialog }, "+ Tạo truyện"))),
       list.length ? h("div", { class: "shelf" }, list.map((s) => bookCard(s, draw))) : h("section", { class: "card empty" },
         h("h2", {}, "Tủ sách còn trống"),
@@ -293,6 +295,20 @@ function dialog(title, ...body) {
   document.body.append(d);
   d.showModal();
   return d;
+}
+function nameDialog(done) {
+  const input = h("input", { value: profile.display_name ?? profile.username, maxLength: 40, autocomplete: "nickname" });
+  const save = h("button", { class: "primary" }, "Lưu");
+  const d = dialog("Tên hồ sơ", h("form", { onsubmit: (e) => {
+    e.preventDefault();
+    busy(save, "Đang lưu…", async () => {
+      const name = input.value.normalize("NFC").trim();
+      profile.display_name = await rpc("save_name", { p_name: name === profile.username ? "" : name });
+      d.close(); toast("Đã đổi tên hồ sơ."); done();
+    });
+  } }, h("label", {}, "Tên hiển thị", input),
+    h("p", { class: "muted small" }, `Bạn vẫn đăng nhập bằng "${profile.username}". Để trống thì web hiện tên đăng nhập.`), save));
+  input.select();
 }
 function removeDialog(s, reload) {
   const d = dialog("Xóa truyện?",
@@ -583,7 +599,7 @@ async function adminView(my) {
     h("section", { class: "card scroll" }, h("h2", {}, `Tài khoản (${users.length})`),
       h("table", {}, h("thead", {}, h("tr", {}, ["Tên", "Số truyện", "Ngày tạo", ""].map((t) => h("th", {}, t)))),
         h("tbody", {}, users.map((u) => h("tr", {},
-          h("td", {}, u.username + (u.is_admin ? " (quản trị)" : "")), h("td", {}, String(u.stories)),
+          h("td", {}, (u.display_name ? `${u.display_name} – ${u.username}` : u.username) + (u.is_admin ? " (quản trị)" : "")), h("td", {}, String(u.stories)),
           h("td", {}, new Date(u.created_at).toLocaleDateString("vi-VN")),
           h("td", {}, h("button", { class: "quiet", onclick: () => resetDialog(u) }, "Đặt lại mật khẩu"))))))));
 }

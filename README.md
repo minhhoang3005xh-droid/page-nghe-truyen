@@ -15,7 +15,8 @@ công cụ tìm kiếm lập chỉ mục.
 3. **Nghe**: bấm phát ở màn chương, bấm vào một đoạn để nghe từ đoạn đó. Lần đầu dùng một giọng sẽ tải 28–63 MB.
 4. Vị trí đọc, giọng và tốc độ tự lưu theo tài khoản, dùng chung giữa các thiết bị.
 5. Truyện ra chương mới: tạo lại đúng truyện đó, web chỉ lấy thêm các chương còn thiếu.
-6. **Quản trị**: đổi mã mời, xem danh sách tài khoản, đặt lại mật khẩu cho người quên. Không ai xem được mật khẩu cũ.
+6. Tên hồ sơ: bấm bút chì cạnh lời chào để đổi. Tên đăng nhập không đổi.
+7. **Quản trị**: đổi mã mời, xem danh sách tài khoản, đặt lại mật khẩu cho người quên. Không ai xem được mật khẩu cũ.
 
 ## Cài đặt Supabase (làm một lần)
 
