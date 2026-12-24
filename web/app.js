@@ -692,9 +692,11 @@ async function readerView(my, id, idx) {
   save();
 
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: c.title, artist: s.author ?? "", album: s.title });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: c.title, artist: [s.title, s.author].filter(Boolean).join(" · "), album: s.title,
+      artwork: [{ src: new URL("icon-512.png", location.href).href, sizes: "512x512", type: "image/png" }] });
     const set = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch { /* trình duyệt cũ */ } };
     set("play", play); set("pause", pause); set("previoustrack", () => go(idx - 1)); set("nexttrack", () => go(idx + 1));
+    set("seekto", (e) => { player.seekSeconds(e.seekTime); save(); });
   }
 
   // Đọc bằng mắt (chưa bấm phát): nhớ theo đoạn đang ở đầu màn hình. Chỉ tính khi người dùng tự cuộn.

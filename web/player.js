@@ -109,17 +109,35 @@ export function createPlayer(audio, on) {
     return cache.get(k).url;
   }
 
-  function report() {
+  function done() {
     const total = starts.at(-1), n = Math.min(pos, chunks.length);
     const inside = n < chunks.length && ready === `${key}|${pos}` && audio.duration > 0 ? Math.min(1, audio.currentTime / audio.duration) : 0;
-    on.progress(total ? (starts[n] + inside * ((starts[n + 1] ?? total) - starts[n])) / total : 0);
+    return total ? (starts[n] + inside * ((starts[n + 1] ?? total) - starts[n])) / total : 0;
   }
+  const report = () => on.progress(done());
   audio.addEventListener("timeupdate", () => { if (playing) report(); });
+
+  // Màn hình khóa: mỗi câu là một file riêng nên máy chỉ thấy vài giây. Ở đây báo thời lượng cả chương,
+  // ước tính từ số chữ và tốc độ đọc thật của những câu đã phát.
+  const GUESS = { chars: 1000, seconds: 70 }; // mức khởi điểm, để tổng thời gian không nhảy mạnh ở vài câu đầu
+  let timed = { ...GUESS };
+  const whole = () => starts.at(-1) * timed.seconds / timed.chars;
+  function tellSystem() {
+    const duration = whole();
+    if (!duration) return;
+    try { navigator.mediaSession?.setPositionState({ duration, position: Math.min(duration, done() * duration), playbackRate: rate }); } catch { /* trình duyệt cũ */ }
+  }
+  const onChunk = () => ready === `${key}|${pos}` && pos < chunks.length && audio.duration > 0.1;
+  audio.addEventListener("loadedmetadata", () => {
+    if (!onChunk()) return;
+    timed.chars += chunks[pos].text.length; timed.seconds += audio.duration;
+  });
+  audio.addEventListener("playing", () => { if (onChunk()) tellSystem(); });
 
   function goTo(n) {
     stopSound(); pos = n; ready = null;
     on.para(chunks[n].para);
-    report();
+    report(); tellSystem();
     if (playing) step();
   }
 
@@ -134,7 +152,7 @@ export function createPlayer(audio, on) {
     if (pos >= chunks.length) { playing = false; ready = null; report(); on.state(false); on.ended(); return; }
     on.para(chunks[pos].para);
     report();
-    if (voice.device) return speakDevice(my);
+    if (voice.device) { tellSystem(); return speakDevice(my); }
     const current = prepare(key, chunks, pos);
     for (let n = pos + 1; n < Math.min(pos + AHEAD, chunks.length); n++) prepare(key, chunks, n);
     drop((k) => { const [c, n] = k.split("|"); return c !== key || (Number(n) >= pos - 1 && Number(n) < pos + AHEAD); });
@@ -187,6 +205,7 @@ export function createPlayer(audio, on) {
   function pause() {
     if (!playing) return;
     playing = false;
+    tellSystem();
     stopSound();
     on.status("");
     on.state(false);
@@ -204,7 +223,7 @@ export function createPlayer(audio, on) {
       starts = [0];
       for (const c of chunks) starts.push(starts.at(-1) + c.text.length);
       drop((k) => k.startsWith(key + "|"));
-      report();
+      report(); tellSystem();
       if (playing) step();
     },
     /** Tạo sẵn vài câu đầu của chương sau để chuyển chương không bị khựng. */
@@ -218,6 +237,8 @@ export function createPlayer(audio, on) {
       const n = chunks.findIndex((c) => c.para >= para);
       if (n >= 0) goTo(n);
     },
+    /** Tua theo giây của cả chương, dùng cho thanh trên màn hình khóa. */
+    seekSeconds(t) { if (whole()) this.seekTo(Math.min(1, t / whole())); },
     /** Tua tới một phần của chương (0..1), bắt đầu từ đầu câu gần nhất phía trước. */
     seekTo(part) {
       if (!chunks.length) return;
@@ -228,11 +249,13 @@ export function createPlayer(audio, on) {
       const next = findVoice(id);
       if (next.id === voice.id) return;
       stopSound(); drop(); ready = null; voice = next;
+      timed = { ...GUESS };
       if (playing) step();
     },
     setRate(r) {
       rate = r;
       audio.defaultPlaybackRate = audio.playbackRate = r;
+      tellSystem();
       if (playing && voice.device) { stopSound(); step(); }
     },
     stop() { pause(); stopSound(); drop(); chunks = []; ready = null; on.status(""); },

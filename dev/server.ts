@@ -59,6 +59,7 @@ const TYPES: Record<string, string> = {
   js: "text/javascript",
   css: "text/css",
   svg: "image/svg+xml",
+  png: "image/png",
 };
 
 export function makeHandler(db: PGlite, api: (r: Request) => Promise<Response>) {
