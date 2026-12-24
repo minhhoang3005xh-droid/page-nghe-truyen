@@ -55,19 +55,16 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
 /** Nút mặt trăng / mặt trời: bản tối tràn ra từ nút, đổi về sáng thì thu lại vào nút. */
 function themeButton() {
   const dark = () => root.dataset.theme === "dark";
-  const btn = h("button", { class: "quiet theme", type: "button", onclick: async () => {
+  const btn = h("button", { class: "quiet theme", type: "button", onclick: () => {
     const next = dark() ? "light" : "dark";
     const change = () => { applyTheme(next); draw(); };
     try { localStorage.setItem("giaodien", next); } catch { /* không lưu được thì vẫn đổi màu */ }
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
     const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    const open = [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`];
-    try {
-      await document.startViewTransition(change).ready;
-      root.animate({ clipPath: next === "dark" ? open : open.reverse() },
-        { duration: 550, easing: "ease-in-out", fill: "both", pseudoElement: `::view-transition-${next === "dark" ? "new" : "old"}(root)` });
-    } catch { /* trình duyệt bỏ qua hiệu ứng: màu vẫn đã đổi */ }
+    // Hiệu ứng nằm trong style.css để vòng tròn có ngay từ khung hình đầu; gắn bằng mã sau khi chụp thì nền mới lóe lên trước một nhịp
+    for (const [k, v] of [["--x", x], ["--y", y], ["--far", far]]) root.style.setProperty(k, `${v}px`);
+    document.startViewTransition(change).ready.catch(() => { /* trình duyệt bỏ qua hiệu ứng: màu vẫn đã đổi */ });
   } });
   const draw = () => {
     btn.replaceChildren(icon(dark() ? "sun" : "moon"));

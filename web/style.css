@@ -61,9 +61,11 @@ form { display: grid; gap: 16px; }
 .sizes output { min-width: 4em; text-align: center; }
 .sample { font: 1.22rem/1.85 var(--read); margin: 16px 0 8px; }
 .theme svg { width: 24px; height: 24px; fill: currentColor; }
-/* Đổi sáng/tối: bản tối tràn ra từ nút, đổi ngược thì thu về nút (vẽ bằng clip-path trong app.js) */
+/* Đổi sáng/tối: bản tối tràn ra từ nút, đổi ngược thì thu về nút (tâm và bán kính do app.js đặt) */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-:root[data-theme="light"]::view-transition-old(root) { z-index: 2; }
+@keyframes spread { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(var(--far) at var(--x) var(--y)); } }
+:root[data-theme="dark"]::view-transition-new(root) { animation: spread .55s ease-in-out both; }
+:root[data-theme="light"]::view-transition-old(root) { z-index: 2; animation: spread .55s ease-in-out reverse both; }
 :root[data-theme="light"]::view-transition-new(root) { z-index: 1; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17.5px; color: var(--text); text-decoration: none; margin-right: auto; }
 .brand img { width: 34px; height: 34px; }
