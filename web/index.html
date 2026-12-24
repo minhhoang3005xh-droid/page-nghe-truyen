@@ -6,9 +6,10 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#eef3f0">
 <script>
-// Chạy trước khi vẽ trang để không bị nháy màu. Chưa chọn thì theo chế độ của máy.
-try { var saved = localStorage.getItem("giaodien"); } catch (e) { /* bị chặn lưu trữ */ }
+// Chạy trước khi vẽ trang để không bị nháy màu, nháy cỡ chữ. Chưa chọn thì theo chế độ của máy.
+try { var saved = localStorage.getItem("giaodien"), size = Number(localStorage.getItem("cochu")); } catch (e) { /* bị chặn lưu trữ */ }
 document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+if (size >= 0.8 && size <= 1.5) document.documentElement.style.setProperty("--fs", size);
 </script>
 <title>Tủ sách nghe</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">

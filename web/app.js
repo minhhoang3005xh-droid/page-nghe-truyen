@@ -72,6 +72,30 @@ function themeButton() {
   draw();
   return btn;
 }
+// Cỡ chữ của web, nhớ riêng trên từng máy vì điện thoại và máy tính thường cần cỡ khác nhau.
+const SIZES = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5];
+function sizeButton() {
+  const current = () => { const n = SIZES.indexOf(Number(root.style.getPropertyValue("--fs") || 1)); return n < 0 ? SIZES.indexOf(1) : n; };
+  return h("button", { class: "quiet size", type: "button", "aria-label": "Cỡ chữ", title: "Cỡ chữ", onclick: () => {
+    const label = h("output", { "aria-live": "polite" });
+    const set = (n) => {
+      // Giữ nguyên đoạn đang đọc trên màn hình khi chữ to nhỏ làm trang dài ngắn lại
+      const at = [...document.querySelectorAll(".text > *")].find((e) => e.getBoundingClientRect().bottom > 80);
+      const top = at?.getBoundingClientRect().top;
+      root.style.setProperty("--fs", SIZES[n]);
+      if (at) scrollBy(0, at.getBoundingClientRect().top - top);
+      try { localStorage.setItem("cochu", SIZES[n]); } catch { /* không lưu được thì vẫn đổi cỡ */ }
+      draw();
+    };
+    const less = h("button", { type: "button", "aria-label": "Chữ nhỏ lại", onclick: () => set(current() - 1) }, "A−");
+    const more = h("button", { type: "button", "aria-label": "Chữ to lên", onclick: () => set(current() + 1) }, "A+");
+    const draw = () => { const n = current(); label.textContent = `${Math.round(SIZES[n] * 100)}%`; less.disabled = n === 0; more.disabled = n === SIZES.length - 1; };
+    draw();
+    dialog("Cỡ chữ", h("div", { class: "sizes" }, less, label, more),
+      h("p", { class: "sample" }, "Sáng sớm, sương mù dày đặc bao phủ cả ngọn núi tĩnh lặng."),
+      h("button", { class: "quiet", type: "button", onclick: () => set(SIZES.indexOf(1)) }, "Về mặc định"));
+  } }, "Aa");
+}
 let toastTimer = 0;
 function toast(text) {
   const t = document.getElementById("toast");
@@ -150,7 +174,7 @@ async function derive(username, password) {
 }
 
 function loginView(mode = "login", note = "") {
-  top_.replaceChildren(themeButton());
+  top_.replaceChildren(sizeButton(), themeButton());
   const signup = mode === "signup";
   const err = h("p", { class: "error", role: "alert" }, note);
   const user = h("input", { name: "username", autocomplete: "username", autocapitalize: "none", spellcheck: false, required: true, maxLength: 30 });
@@ -196,7 +220,7 @@ function header() {
         session = profile = null; clearTimeout(timer); nav++;
         location.hash = "#/"; loginView();
       },
-    }, "Đăng xuất"), themeButton());
+    }, "Đăng xuất"), sizeButton(), themeButton());
 }
 
 // ------------------------------------------------------------------ Tủ sách
