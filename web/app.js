@@ -30,6 +30,7 @@ const ICONS = {
   moon: "M20.7 14.6A9 9 0 0 1 9.4 3.3 9 9 0 1 0 20.7 14.6z",
   sun: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.9 3.5l2.8 2.8-1.4 1.4-2.8-2.8zM17.7 16.3l2.8 2.8-1.4 1.4-2.8-2.8zM19.1 3.5l1.4 1.4-2.8 2.8-1.4-1.4zM6.3 16.3l1.4 1.4-2.8 2.8-1.4-1.4z",
   prev: "M5 5h3v14H5zM20 5v14L9 12z", next: "M16 5h3v14h-3zM4 5v14l11-7z",
+  list: "M3 5h3v3H3zM8 5h13v3H8zM3 10.5h3v3H3zM8 10.5h13v3H8zM3 16h3v3H3zM8 16h13v3H8z",
 };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -477,21 +478,23 @@ async function readerView(my, id, idx) {
     },
   };
 
+  const pickBtn = h("button", { class: "pick", "aria-label": "Chọn chương", title: "Chọn chương", onclick: () => busy(pickBtn, "…", async () => {
+    const list = await rpc("story_chapters", { p_story: id });
+    if (my !== nav) return;
+    const d = dialog("Chọn chương", chapterList(id, list, idx));
+    d.addEventListener("click", (ev) => { if (ev.target.closest("a")) d.close(); });
+    d.querySelector(".now")?.scrollIntoView({ block: "center" });
+  }) }, icon("list"));
+
   document.title = `${c.title} – ${s.title}`;
   show(h("article", { class: "reader" },
-    h("div", { class: "crumb" }, h("a", { class: "back", href: `#/t/${id}`, title: "Quay lại danh sách chương" }, s.title),
-      h("button", { class: "quiet", onclick: (e) => busy(e.target, "Đang mở…", async () => {
-        const list = await rpc("story_chapters", { p_story: id });
-        const d = dialog("Chọn chương", chapterList(id, list, idx));
-        d.addEventListener("click", (ev) => { if (ev.target.closest("a")) d.close(); });
-        d.querySelector(".now")?.scrollIntoView({ block: "center" });
-      }) }, "Chọn chương")),
+    h("div", { class: "crumb" }, h("a", { class: "back", href: `#/t/${id}`, title: "Quay lại danh sách chương" }, s.title)),
     h("div", { class: "text" }, els),
     h("div", { class: "pager" }, prevBtn({}, "← Chương trước"), nextBtn({}, "Chương sau →"))),
   h("section", { class: "player", "aria-label": "Trình phát" }, h("div", {},
     status,
     h("div", { class: "controls" }, prevBtn({ "aria-label": "Chương trước" }, icon("prev")), playBtn, nextBtn({ "aria-label": "Chương sau" }, icon("next"))),
-    h("div", { class: "settings" }, voiceSel, h("button", { class: "try", onclick: () => { if (player.playing) pause(); player.sample(voiceSel.value); } }, "Nghe thử"), rateSel))));
+    h("div", { class: "settings" }, pickBtn, voiceSel, h("button", { class: "try", onclick: () => { if (player.playing) pause(); player.sample(voiceSel.value); } }, "Nghe thử"), rateSel))));
 
   fillVoices();
   globalThis.speechSynthesis?.addEventListener?.("voiceschanged", fillVoices);
