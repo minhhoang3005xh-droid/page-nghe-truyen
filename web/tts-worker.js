@@ -94,7 +94,7 @@ function toWav(pcm, rate) {
   return new Blob([view.buffer], { type: "audio/wav" });
 }
 
-/** Làm dịu tiếng: giảm nhẹ phần âm cao gắt (trộn với bản đã lọc thông thấp). */
+/** Làm dịu tiếng: giảm nhẹ phần âm cao gắt (trộn với bản đã lọc thông thấp). Số âm thì ngược lại: tiếng sáng hơn. */
 function soften(pcm, rate, amount) {
   const k = 1 - Math.exp((-2 * Math.PI * 3200) / rate), out = new Float32Array(pcm.length);
   let low = 0;
