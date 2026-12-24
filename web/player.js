@@ -2,18 +2,21 @@
 
 const PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/";
 const VIVOS = PIPER + "vivos/x_low/vi_VN-vivos-x_low.onnx";
+// Bộ 5 giọng của CakeByVPBank (giấy phép MIT), ghim đúng phiên bản đã thử. Các giọng dùng chung một file tải.
+const BAC = "https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39/resolve/8ea50134bea762f6a1faac671e1a33c41871289c/vi_VN-csa-voice-piper-v3-medium.onnx";
 export const VOICES = [
-  { id: "vais1000", name: "Nữ – rõ nét (tải 63 MB)", url: PIPER + "vais1000/medium/vi_VN-vais1000-medium.onnx" },
-  // VAIS-1000: giọng nữ miền Bắc thu phòng thu; nâng cao độ, tăng phần âm sáng và đọc nhanh nhẹn hơn cho trẻ trung
-  { id: "nu-cao-bac", name: "Nữ – cao trẻ trung, giọng Bắc (tải 63 MB)", url: PIPER + "vais1000/medium/vi_VN-vais1000-medium.onnx",
-    tune: { pitch: 1.2, slow: 0.97, noise: 0.55, rhythm: 0.4, soft: -0.35 } },
-  { id: "ngot-ngao", name: "Nữ – ngọt ngào (tải 63 MB)", url: PIPER + "vais1000/medium/vi_VN-vais1000-medium.onnx",
-    tune: { pitch: 1.05, slow: 1.08, noise: 0.4, rhythm: 0.25, soft: 0.4 } },
-  { id: "25hours", name: "Nữ – nhẹ nhàng (tải 63 MB)", url: PIPER + "25hours_single/low/vi_VN-25hours_single-low.onnx" },
-  { id: "vivos-57", name: "Nam – trầm (tải 28 MB)", url: VIVOS, speaker: 57 },
-  { id: "vivos-29", name: "Nam – vừa (tải 28 MB)", url: VIVOS, speaker: 29 },
-  { id: "vivos-41", name: "Nam – sáng (tải 28 MB)", url: VIVOS, speaker: 41 },
-  { id: "vivos-18", name: "Nữ – trầm (tải 28 MB)", url: VIVOS, speaker: 18 },
+  { id: "bac-ngoc-lan", name: "Nữ Bắc – Ngọc Lan", url: BAC, speaker: 0 },
+  { id: "nu-cao-bac", name: "Nữ Bắc – cao, trẻ trung", url: BAC, speaker: 3, tune: { pitch: 1.1, slow: 1.1, soft: -0.3 } },
+  { id: "ngot-ngao", name: "Nữ Bắc – ngọt ngào", url: BAC, speaker: 0, tune: { pitch: 1.04, slow: 1.12, noise: 0.5, soft: 0.3 } },
+  { id: "bac-thu-ha", name: "Nữ Bắc – Thu Hà", url: BAC, speaker: 3 },
+  { id: "bac-minh-anh", name: "Nữ Bắc – Minh Anh", url: BAC, speaker: 1 },
+  { id: "bac-quang-huy", name: "Nam Bắc – Quang Huy", url: BAC, speaker: 2 },
+  { id: "vais1000", name: "Nữ – rõ nét (tải 63 MB)", old: true, url: PIPER + "vais1000/medium/vi_VN-vais1000-medium.onnx" },
+  { id: "25hours", name: "Nữ – nhẹ nhàng (tải 63 MB)", old: true, url: PIPER + "25hours_single/low/vi_VN-25hours_single-low.onnx" },
+  { id: "vivos-57", name: "Nam – trầm (tải 28 MB)", old: true, url: VIVOS, speaker: 57 },
+  { id: "vivos-29", name: "Nam – vừa (tải 28 MB)", old: true, url: VIVOS, speaker: 29 },
+  { id: "vivos-41", name: "Nam – sáng (tải 28 MB)", old: true, url: VIVOS, speaker: 41 },
+  { id: "vivos-18", name: "Nữ – trầm (tải 28 MB)", old: true, url: VIVOS, speaker: 18 },
 ];
 export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const AHEAD = 8; // số câu tạo sẵn phía trước

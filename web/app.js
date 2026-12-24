@@ -482,7 +482,8 @@ async function readerView(my, id, idx) {
   });
   const fillVoices = () => {
     const opt = (v) => h("option", { value: v.id }, v.name), dev = deviceVoices();
-    voiceSel.replaceChildren(h("optgroup", { label: "Giọng nguồn mở (Piper)" }, VOICES.map(opt)),
+    voiceSel.replaceChildren(h("optgroup", { label: "Giọng Bắc (tải một lần 77 MB)" }, VOICES.filter((v) => !v.old).map(opt)),
+      h("optgroup", { label: "Giọng cũ, có thể lẫn vùng miền" }, VOICES.filter((v) => v.old).map(opt)),
       ...(dev.length ? [h("optgroup", { label: "Giọng có sẵn trên máy này" }, dev.map(opt))] : []));
     // Giọng đã lưu có thể chỉ có ở thiết bị khác: tạm dùng giọng mặc định, không ghi đè cấu hình.
     voiceSel.value = profile.voice ?? VOICES[0].id;

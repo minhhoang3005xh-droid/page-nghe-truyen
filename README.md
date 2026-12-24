@@ -12,7 +12,7 @@ công cụ tìm kiếm lập chỉ mục.
 2. **Tạo truyện**: dán link `truyenfull.live` hoặc nhập tên. **Tìm truyện** dùng bộ lọc của trang nguồn
    (danh sách, thể loại, số chương). Truyện được kéo về khoảng 1 chương/giây, kể cả khi đã đóng web;
    chương chưa kéo tới vẫn mở được ngay.
-3. **Nghe**: bấm phát ở màn chương, bấm vào một đoạn để nghe từ đoạn đó. Lần đầu dùng một giọng sẽ tải 28–63 MB.
+3. **Nghe**: bấm phát ở màn chương, bấm vào một đoạn để nghe từ đoạn đó. Lần đầu dùng một giọng sẽ tải 28–77 MB.
 4. Vị trí đọc, giọng và tốc độ tự lưu theo tài khoản, dùng chung giữa các thiết bị.
 5. Truyện ra chương mới: tạo lại đúng truyện đó, web chỉ lấy thêm các chương còn thiếu.
 6. Tên hồ sơ: bấm bút chì cạnh lời chào để đổi. Tên đăng nhập không đổi.
@@ -42,6 +42,7 @@ deno run -A dev/server.ts        # http://localhost:8100, mã mời THUNGHIEM
 deno test -A dev/api_test.ts
 ```
 
-Giọng đọc: [Piper voices](https://huggingface.co/rhasspy/piper-voices). VAIS-1000 theo CC BY 4.0;
+Giọng Bắc: [CakeByVPBank Piper v3](https://huggingface.co/CakeByVPBank/piper-pgl-v4-vi_VN-version39_epoch39), giấy phép MIT.
+Giọng cũ: [Piper voices](https://huggingface.co/rhasspy/piper-voices). VAIS-1000 theo CC BY 4.0;
 VIVOS theo CC BY-NC-SA 4.0 (chỉ dùng phi thương mại); 25hours không rõ giấy phép dữ liệu.
-Giọng "ngọt ngào" là bản tinh chỉnh cao độ, nhịp và âm sắc từ VAIS-1000.
+Giọng "cao, trẻ trung" và "ngọt ngào" là bản tinh chỉnh cao độ, nhịp và âm sắc từ bộ giọng Bắc.
