@@ -179,7 +179,7 @@ function loginView(mode = "login", note = "") {
 
 function header() {
   top_.replaceChildren(
-    h("a", { class: "brand", href: "#/" }, h("img", { src: "icon.svg", alt: "" }), "Tủ sách"),
+    h("a", { class: "brand back", href: "#/", title: "Về tủ sách" }, h("img", { src: "icon.svg", alt: "" }), "Tủ sách"),
     profile.is_admin ? h("a", { class: "btn quiet", href: "#/quan-tri" }, "Quản trị") : "",
     h("button", {
       class: "quiet", onclick: async () => {
@@ -473,7 +473,7 @@ async function readerView(my, id, idx) {
 
   document.title = `${c.title} – ${s.title}`;
   show(h("article", { class: "reader" },
-    h("div", { class: "crumb" }, h("a", { class: "grow", href: `#/t/${id}` }, s.title),
+    h("div", { class: "crumb" }, h("a", { class: "back", href: `#/t/${id}`, title: "Quay lại danh sách chương" }, s.title),
       h("button", { class: "quiet", onclick: (e) => busy(e.target, "Đang mở…", async () => {
         const list = await rpc("story_chapters", { p_story: id });
         const d = dialog("Chọn chương", chapterList(id, list, idx));
@@ -573,6 +573,7 @@ async function route() {
   const my = ++nav;
   document.title = "Tủ sách nghe";
   const [, a, b, c, d, e] = location.hash.split("/");
+  document.body.classList.toggle("home", !a);
   try {
     if (a === "t" && c) await readerView(my, Number(b), Number(c));
     else if (a === "t") await storyView(my, Number(b));
@@ -610,5 +611,6 @@ if (!SUPABASE_URL) {
     if (event === "SIGNED_OUT" && profile) { profile = null; player.stop(); leave = () => {}; nav++; loginView("login", "Phiên đăng nhập đã kết thúc, hãy đăng nhập lại."); }
   });
   addEventListener("hashchange", route);
+  document.addEventListener("touchstart", () => {}, { passive: true }); // Safari trên iPhone cần dòng này để nhận trạng thái nhấn giữ
   start().catch((e) => show(h("section", { class: "card empty" }, h("h2", {}, "Chưa mở được"), h("p", { class: "error" }, e.message), h("button", { class: "primary", onclick: () => location.reload() }, "Thử lại"))));
 }
