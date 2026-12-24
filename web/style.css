@@ -135,6 +135,19 @@ form { display: grid; gap: 16px; }
 .controls .play { width: 66px; height: 66px; }
 .controls svg { width: 24px; height: 24px; fill: currentColor; }
 .controls .play svg { width: 30px; height: 30px; }
+.controls { position: relative; }
+.controls .fold { position: absolute; right: 0; top: 50%; width: 46px; height: 46px; translate: 0 -50%; }
+.fold svg { transition: transform .2s; }
+.player.mini > div { width: max-content; margin-right: 0; padding: 6px; border-radius: 32px; }
+.mini .settings, .mini .controls button:not(.play, .fold) { display: none; }
+.mini .controls { gap: 2px; justify-content: flex-end; }
+.mini .controls .play { width: 50px; height: 50px; }
+.mini .controls .play svg { width: 24px; height: 24px; }
+.mini .fold { position: static; translate: none; }
+.mini .fold svg { transform: rotate(180deg); }
+.mini .status { padding: 4px 10px 0; }
+.voice { min-width: 0; }
+.voice svg { display: none; }
 .settings { display: grid; grid-template-columns: auto 1fr auto 104px; gap: 8px; }
 .settings .pick { width: 48px; padding: 0; }
 .pick svg { width: 22px; height: 22px; fill: currentColor; }
@@ -189,3 +202,49 @@ th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid v
   #top .quiet:not(.theme) { padding-inline: 6px; }
 }
 @media (max-width: 345px) { .brand { font-size: 0; } }
+
+/* Màn điện thoại: nhường tối đa chỗ cho nội dung. Thanh nghe dồn một hàng, chọn giọng thu thành icon.
+   Áp dụng cả khi xoay ngang, vì lúc đó màn rất thấp. */
+@media (max-width: 480px), (max-height: 480px) {
+  .settings .try { display: none; }
+  #top { padding-block: 0; min-height: 44px; }
+  #top .quiet { min-height: 44px; padding-block: 0; }
+  #top .theme { width: 42px; }
+  .brand img { width: 28px; height: 28px; }
+  #view { padding: 4px 12px 24px; }
+  .head { margin: 6px 0 12px; gap: 8px 12px; }
+  .head h1 { font-size: 1.3rem; }
+  .card { padding: 16px; border-radius: 20px; }
+  .book { padding: 12px; }
+  .crumb { margin-bottom: 0; }
+  .crumb .back { padding: 4px 8px 4px 0; font-size: .93rem; }
+  .reader { padding-bottom: 76px; }
+  .text { line-height: 1.7; }
+  .text p, .text h1 { padding: 3px 8px; margin: 0 -8px 5px; border-radius: 10px; }
+  .text h1 { font-size: 1.3rem; margin-bottom: 6px; }
+  .pager { margin-top: 12px; }
+  #toast { bottom: 84px; }
+
+  .player { padding: 0 6px calc(6px + env(safe-area-inset-bottom)); }
+  .player > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 3px; padding: 5px 8px; border-radius: 22px; }
+  .player .status { flex-basis: 100%; padding: 0 0 4px; }
+  .player:not(.mini) .controls, .player:not(.mini) .settings { display: contents; }
+  .player .controls button, .player .settings button, .player .voice, .player .rate { min-height: 44px; height: 44px; width: 36px; padding: 0; border-radius: 14px; }
+  .player .controls .play { width: 48px; height: 48px; border-radius: 50%; }
+  .player .controls svg { width: 22px; height: 22px; }
+  .player .controls button:not(.play) { background: transparent; }
+  .player .pick, .player .voice { background: transparent; order: 1; }
+  .player .controls button { order: 2; }
+  .player .voice { position: relative; display: grid; place-items: center; order: 3; }
+  .player .voice svg { display: block; width: 22px; height: 22px; fill: currentColor; }
+  .player .voice select { position: absolute; inset: 0; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+  .player .voice:focus-within { outline: 3px solid var(--accent); }
+  .player .rate { width: 58px; appearance: none; text-align: center; text-align-last: center; order: 3; }
+  .player .controls .fold { position: static; translate: none; order: 4; }
+  .player.mini > div { padding: 4px; }
+}
+@media (max-width: 359px) {
+  .player .controls button, .player .settings button, .player .voice { width: 32px; }
+  .player .controls .play { width: 46px; height: 46px; }
+  .player .rate { width: 50px; }
+}

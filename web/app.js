@@ -31,6 +31,8 @@ const ICONS = {
   sun: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.9 3.5l2.8 2.8-1.4 1.4-2.8-2.8zM17.7 16.3l2.8 2.8-1.4 1.4-2.8-2.8zM19.1 3.5l1.4 1.4-2.8 2.8-1.4-1.4zM6.3 16.3l1.4 1.4-2.8 2.8-1.4-1.4z",
   prev: "M5 5h3v14H5zM20 5v14L9 12z", next: "M16 5h3v14h-3zM4 5v14l11-7z",
   edit: "M4 16.6V20h3.4L17.8 9.6l-3.4-3.4zM20.4 7a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.5 1.5 3.4 3.4z",
+  voice: "M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zM18 11.5a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V22h2v-2.6a8 8 0 0 0 7-7.9z",
+  down: "M12 16.4 4.6 9l2-2 5.4 5.4L17.4 7l2 2z",
   list: "M3 5h3v3H3zM8 5h13v3H8zM3 10.5h3v3H3zM8 10.5h13v3H8zM3 16h3v3H3zM8 16h13v3H8z",
 };
 function icon(name) {
@@ -490,7 +492,7 @@ async function readerView(my, id, idx) {
     if (voiceSel.selectedIndex < 0) voiceSel.value = VOICES[0].id;
     player.setVoice(voiceSel.value);
   };
-  const rateSel = h("select", { "aria-label": "Tốc độ đọc", onchange: () => { profile.rate = Number(rateSel.value); player.setRate(profile.rate); savePrefs(); } },
+  const rateSel = h("select", { class: "rate", "aria-label": "Tốc độ đọc", onchange: () => { profile.rate = Number(rateSel.value); player.setRate(profile.rate); savePrefs(); } },
     RATES.map((r) => h("option", { value: r }, `${r}x`)));
   rateSel.value = profile.rate;
 
@@ -527,15 +529,29 @@ async function readerView(my, id, idx) {
     d.querySelector(".now")?.scrollIntoView({ block: "center" });
   }) }, icon("list"));
 
+  // Thu gọn thanh nghe: còn lại nút phát và nút mở ra ở góc phải; máy này nhớ lựa chọn cho các chương sau.
+  const foldBtn = h("button", { class: "quiet fold", type: "button", onclick: () => {
+    const mini = bar.classList.toggle("mini");
+    try { localStorage.setItem("thugon", mini ? "1" : ""); } catch { /* không lưu được thì vẫn thu gọn */ }
+    labelFold();
+  } }, icon("down"));
+  const labelFold = () => {
+    const text = bar.classList.contains("mini") ? "Hiện thanh nghe" : "Ẩn thanh nghe";
+    foldBtn.title = text; foldBtn.setAttribute("aria-label", text);
+  };
+  const bar = h("section", { class: "player", "aria-label": "Trình phát" }, h("div", {},
+    status,
+    h("div", { class: "controls" }, prevBtn({ "aria-label": "Chương trước" }, icon("prev")), playBtn, nextBtn({ "aria-label": "Chương sau" }, icon("next")), foldBtn),
+    h("div", { class: "settings" }, pickBtn, h("span", { class: "voice" }, icon("voice"), voiceSel), h("button", { class: "try", onclick: () => { if (player.playing) pause(); player.sample(voiceSel.value); } }, "Nghe thử"), rateSel)));
+  try { bar.classList.toggle("mini", localStorage.getItem("thugon") === "1"); } catch { /* bị chặn lưu trữ */ }
+  labelFold();
+
   document.title = `${c.title} – ${s.title}`;
   show(h("article", { class: "reader" },
     h("div", { class: "crumb" }, h("a", { class: "back", href: `#/t/${id}`, title: "Quay lại danh sách chương" }, s.title)),
     h("div", { class: "text" }, els),
     h("div", { class: "pager" }, prevBtn({}, "← Chương trước"), nextBtn({}, "Chương sau →"))),
-  h("section", { class: "player", "aria-label": "Trình phát" }, h("div", {},
-    status,
-    h("div", { class: "controls" }, prevBtn({ "aria-label": "Chương trước" }, icon("prev")), playBtn, nextBtn({ "aria-label": "Chương sau" }, icon("next"))),
-    h("div", { class: "settings" }, pickBtn, voiceSel, h("button", { class: "try", onclick: () => { if (player.playing) pause(); player.sample(voiceSel.value); } }, "Nghe thử"), rateSel))));
+  bar);
 
   fillVoices();
   globalThis.speechSynthesis?.addEventListener?.("voiceschanged", fillVoices);
