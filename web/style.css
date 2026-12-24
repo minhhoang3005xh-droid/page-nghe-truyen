@@ -148,9 +148,14 @@ form { display: grid; gap: 16px; }
 .mini .status { padding: 4px 10px 0; }
 .voice { min-width: 0; }
 .voice svg { display: none; }
-.settings { display: grid; grid-template-columns: auto 1fr auto 104px; gap: 8px; }
-.settings .pick { width: 48px; padding: 0; }
-.pick svg { width: 22px; height: 22px; fill: currentColor; }
+.settings { display: grid; grid-template-columns: auto 1fr auto 104px auto; gap: 8px; }
+.settings .pick, .settings .sleep { width: 48px; padding: 0; }
+.settings .sleep.on { background: var(--mark); color: var(--accent); font-size: 14px; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.choices button { padding: 10px 6px; }
+.own { display: flex; gap: 8px; }
+.own + .danger { margin-top: 8px; }
+.pick svg, .sleep svg { width: 22px; height: 22px; fill: currentColor; }
 .settings button { padding: 10px 14px; font-size: 15px; }
 .settings select { font-size: 16px; padding: 10px 12px; text-overflow: ellipsis; }
 .status { text-align: center; font-size: .88rem; color: var(--muted); }
@@ -179,7 +184,7 @@ th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid v
   .book { gap: 12px; }
   #top .quiet:not(.theme) { padding-inline: 8px; }
   .head h1 { font-size: 1.4rem; }
-  .settings { grid-template-columns: auto 1fr 92px; }
+  .settings { grid-template-columns: auto 1fr 92px auto; }
   .settings .try { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -233,6 +238,8 @@ th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid v
   .player .controls .play { width: 48px; height: 48px; border-radius: 50%; }
   .player .controls svg { width: 22px; height: 22px; }
   .player .controls button:not(.play) { background: transparent; }
+  .player .sleep { order: 3; }
+  .player .sleep:not(.on) { background: transparent; }
   .player .pick, .player .voice { background: transparent; order: 1; }
   .player .controls button { order: 2; }
   .player .voice { position: relative; display: grid; place-items: center; order: 3; }
@@ -244,7 +251,8 @@ th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid v
   .player.mini > div { padding: 4px; }
 }
 @media (max-width: 359px) {
-  .player .controls button, .player .settings button, .player .voice { width: 32px; }
-  .player .controls .play { width: 46px; height: 46px; }
-  .player .rate { width: 50px; }
+  .player .controls button, .player .settings button, .player .voice { width: 28px; }
+  .player .controls .play { width: 44px; height: 44px; }
+  .player .rate { width: 46px; }
+  .player .settings .sleep.on { font-size: 13px; }
 }

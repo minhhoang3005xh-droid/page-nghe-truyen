@@ -32,6 +32,7 @@ const ICONS = {
   prev: "M5 5h3v14H5zM20 5v14L9 12z", next: "M16 5h3v14h-3zM4 5v14l11-7z",
   edit: "M4 16.6V20h3.4L17.8 9.6l-3.4-3.4zM20.4 7a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.5 1.5 3.4 3.4z",
   voice: "M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zM18 11.5a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V22h2v-2.6a8 8 0 0 0 7-7.9z",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2.2a6.8 6.8 0 1 1 0 13.6 6.8 6.8 0 0 1 0-13.6zM11 7.5h2v4.1l3 1.8-1 1.7-4-2.4z",
   down: "M12 16.4 4.6 9l2-2 5.4 5.4L17.4 7l2 2z",
   list: "M3 5h3v3H3zM8 5h13v3H8zM3 10.5h3v3H3zM8 10.5h13v3H8zM3 16h3v3H3zM8 16h13v3H8z",
 };
@@ -486,6 +487,60 @@ function morphBar(bar, closing) {
   ];
 }
 
+// ------------------------------------------------------------------ Hẹn giờ ngừng nghe
+// Tính theo giờ thật nên vẫn đúng khi sang chương khác hoặc khóa màn hình. Tải lại trang thì hẹn giờ mất.
+
+const SLEEP = [15, 30, 45, 60, 90]; // phút
+const FADE = 6000; // ms cuối cùng nhỏ tiếng dần
+let sleepAt = 0, sleepChapter = false, sleepTick = 0;
+
+function setSleep(minutes, chapter = false) {
+  sleepAt = minutes ? Date.now() + minutes * 60_000 : 0;
+  sleepChapter = chapter;
+  audio.volume = 1;
+  clearInterval(sleepTick);
+  if (sleepAt) sleepTick = setInterval(checkSleep, 1000);
+  drawSleep();
+}
+function checkSleep() {
+  if (!sleepAt) return;
+  const left = sleepAt - Date.now();
+  if (left > 0) { if (left < FADE) audio.volume = left / FADE; return drawSleep(); }
+  keepPlaying = false; // đang chuyển chương thì chương mới cũng không tự phát
+  const was = player.playing;
+  if (was) (ui?.pause ?? player.pause)();
+  setSleep(0);
+  if (was) toast("Đã ngừng nghe theo hẹn giờ.");
+}
+audio.addEventListener("timeupdate", checkSleep); // bộ đếm có thể bị làm chậm khi khóa màn hình, còn tiếng đang phát thì không
+
+const sleepLeft = () => {
+  const s = Math.max(0, Math.ceil((sleepAt - Date.now()) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+function drawSleep() {
+  const btn = ui?.sleep;
+  if (btn) {
+    const text = sleepAt ? `${Math.max(1, Math.ceil((sleepAt - Date.now()) / 60_000))}′` : sleepChapter ? "Hết" : "";
+    if (btn.dataset.text !== text) { btn.dataset.text = text; btn.replaceChildren(text || icon("clock")); btn.classList.toggle("on", !!text); }
+    btn.title = sleepAt ? `Hẹn giờ ngừng nghe: còn ${sleepLeft()}` : sleepChapter ? "Hẹn giờ ngừng nghe: khi hết chương này" : "Hẹn giờ ngừng nghe";
+    btn.setAttribute("aria-label", btn.title);
+  }
+  const now = document.getElementById("sleep-now");
+  if (now) now.textContent = sleepAt ? `Sẽ ngừng sau ${sleepLeft()}` : sleepChapter ? "Sẽ ngừng khi hết chương này" : "Chưa hẹn giờ";
+}
+function sleepDialog() {
+  const pick = (...args) => { setSleep(...args); d.close(); toast(sleepAt ? `Sẽ ngừng nghe sau ${args[0]} phút.` : sleepChapter ? "Sẽ ngừng khi hết chương này." : "Đã tắt hẹn giờ."); };
+  const own = h("input", { type: "number", min: 1, max: 600, step: 1, required: true, inputMode: "numeric", placeholder: "Số phút khác", "aria-label": "Số phút khác" });
+  const d = dialog("Hẹn giờ ngừng nghe",
+    h("p", { id: "sleep-now", class: "muted" }),
+    h("div", { class: "choices" }, SLEEP.map((m) => h("button", { type: "button", onclick: () => pick(m) }, `${m} phút`)),
+      h("button", { type: "button", onclick: () => pick(0, true) }, "Hết chương")),
+    h("form", { class: "own", onsubmit: (e) => { e.preventDefault(); pick(Number(own.value)); } }, own, h("button", { class: "primary" }, "Đặt")),
+    (sleepAt || sleepChapter) && h("button", { class: "quiet danger", type: "button", onclick: () => pick(0) }, "Tắt hẹn giờ"));
+  drawSleep();
+}
+
 let nextUp = null;   // chương sau đã tải sẵn: { key, promise }
 let keepPlaying = false; // đang nghe thì sang chương mới phát tiếp luôn
 
@@ -524,15 +579,17 @@ async function readerView(my, id, idx) {
     RATES.map((r) => h("option", { value: r }, `${r}x`)));
   rateSel.value = profile.rate;
 
-  const playBtn = h("button", { class: "play primary", "aria-label": "Phát", onclick: () => (player.playing ? pause() : play()) }, icon(player.playing ? "pause" : "play"));
+  const playBtn = h("button", { class: "play primary", "aria-label": player.playing ? "Tạm dừng" : "Phát", onclick: () => (player.playing ? pause() : play()) }, icon(player.playing ? "pause" : "play"));
   const status = h("p", { class: "status", role: "status" });
   const play = () => { moved = true; player.play(); };
   const pause = () => { player.pause(); save(); };
   const nextBtn = (attrs, ...kids) => h("button", { ...attrs, disabled: idx >= s.total, onclick: () => go(idx + 1) }, ...kids);
   const prevBtn = (attrs, ...kids) => h("button", { ...attrs, disabled: idx <= 1, onclick: () => go(idx - 1) }, ...kids);
 
+  const sleepBtn = h("button", { class: "sleep", type: "button", onclick: sleepDialog }, icon("clock"));
+
   ui = {
-    play: playBtn, status,
+    play: playBtn, status, pause, sleep: sleepBtn,
     onPara(n) {
       const changed = n !== para;
       para = n; mark();
@@ -545,6 +602,10 @@ async function readerView(my, id, idx) {
       }
     },
     onEnded() {
+      if (sleepChapter) {
+        setSleep(0); toast("Đã ngừng nghe khi hết chương.");
+        return idx < s.total ? go(idx + 1) : save(); // mở sẵn chương sau, không tự phát
+      }
       if (idx < s.total) { keepPlaying = true; go(idx + 1); } else { save(); toast("Bạn đã nghe hết các chương hiện có."); }
     },
   };
@@ -576,9 +637,10 @@ async function readerView(my, id, idx) {
   const bar = h("section", { class: "player", "aria-label": "Trình phát" }, h("div", {},
     status,
     h("div", { class: "controls" }, prevBtn({ "aria-label": "Chương trước" }, icon("prev")), playBtn, nextBtn({ "aria-label": "Chương sau" }, icon("next")), foldBtn),
-    h("div", { class: "settings" }, pickBtn, h("span", { class: "voice" }, icon("voice"), voiceSel), h("button", { class: "try", onclick: () => { if (player.playing) pause(); player.sample(voiceSel.value); } }, "Nghe thử"), rateSel)));
+    h("div", { class: "settings" }, pickBtn, h("span", { class: "voice" }, icon("voice"), voiceSel), h("button", { class: "try", onclick: () => { if (player.playing) pause(); player.sample(voiceSel.value); } }, "Nghe thử"), rateSel, sleepBtn)));
   try { bar.classList.toggle("mini", localStorage.getItem("thugon") === "1"); } catch { /* bị chặn lưu trữ */ }
   labelFold();
+  drawSleep();
 
   document.title = `${c.title} – ${s.title}`;
   show(h("article", { class: "reader" },
@@ -633,7 +695,7 @@ async function readerView(my, id, idx) {
     ui = null;
     // Sang chương khác của cùng truyện thì vị trí mới sẽ được lưu ở màn sau.
     if (!signingOut && location.hash.startsWith(`#/t/${id}/`)) keepPlaying ||= player.playing;
-    else { save(true); player.stop(); keepPlaying = false; }
+    else { save(true); player.stop(); keepPlaying = false; setSleep(0); }
   };
 }
 

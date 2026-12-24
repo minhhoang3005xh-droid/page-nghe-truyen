@@ -13,6 +13,7 @@ công cụ tìm kiếm lập chỉ mục.
    (danh sách, thể loại, số chương). Truyện được kéo về khoảng 1 chương/giây, kể cả khi đã đóng web;
    chương chưa kéo tới vẫn mở được ngay.
 3. **Nghe**: bấm phát ở màn chương, bấm vào một đoạn để nghe từ đoạn đó. Lần đầu dùng một giọng sẽ tải 28–77 MB.
+   Hẹn giờ ngừng nghe: bấm icon đồng hồ trên thanh nghe, chọn số phút hoặc "Hết chương".
 4. Vị trí đọc, giọng và tốc độ tự lưu theo tài khoản, dùng chung giữa các thiết bị.
 5. Truyện ra chương mới: tạo lại đúng truyện đó, web chỉ lấy thêm các chương còn thiếu.
 6. Tên hồ sơ: bấm bút chì cạnh lời chào để đổi. Tên đăng nhập không đổi.
