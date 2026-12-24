@@ -458,6 +458,34 @@ async function loadChapter(story, idx) {
   return c && { ...c, paras: [c.title, ...c.content.split("\n")] };
 }
 
+/**
+ * Thu/mở thanh nghe: khung co dần về góc phải (hoặc nở ra), nút phát và mũi tên trượt theo, các nút khác mờ dần.
+ * Luôn vẽ trên bố cục đầy đủ, chỉ cắt bớt bằng clip-path nên chữ và nút không bị xô lệch giữa chừng.
+ */
+function morphBar(bar, closing) {
+  const box = bar.firstElementChild, play = bar.querySelector(".play"), fold = bar.querySelector(".fold");
+  const measure = (mini) => { bar.classList.toggle("mini", mini); return [box, play, fold].map((e) => e.getBoundingClientRect()); };
+  const small = measure(true), full = measure(false);
+  const dx = small[0].right - full[0].right; // màn rộng: thanh đầy đủ nằm giữa, nút nhỏ nằm sát mép phải
+  const opts = { duration: 320, easing: "cubic-bezier(.3, .75, .25, 1)", fill: "both", direction: closing ? "normal" : "reverse" };
+  // Chạy ngược thì đường cong cũng ngược, nên đảo lại để lúc mở vẫn nhanh trước chậm sau
+  if (!closing) opts.easing = "cubic-bezier(.75, 0, .7, .25)";
+  const move = (el, i) => {
+    const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2], [a, b] = [mid(full[i]), mid(small[i])];
+    return el.animate({ transform: ["none", `translate(${b[0] - a[0] - dx}px, ${b[1] - a[1]}px) scale(${small[i].width / full[i].width})`] }, opts);
+  };
+  const others = [...bar.querySelectorAll(".controls > *, .settings > *, .status")].filter((e) => e !== play && e !== fold);
+  return [
+    box.animate({
+      clipPath: ["inset(-30px -30px -30px -30px round 50px)", `inset(${full[0].height - small[0].height}px 0px 0px ${full[0].width - small[0].width}px round 32px)`],
+      transform: ["none", `translateX(${dx}px)`],
+    }, opts),
+    move(play, 1), move(fold, 2),
+    fold.firstElementChild.animate({ transform: ["none", "rotate(180deg)"] }, opts),
+    ...others.map((e) => e.animate({ opacity: [getComputedStyle(e).opacity, 0, 0], offset: [0, 0.5, 1] }, opts)),
+  ];
+}
+
 let nextUp = null;   // chương sau đã tải sẵn: { key, promise }
 let keepPlaying = false; // đang nghe thì sang chương mới phát tiếp luôn
 
@@ -531,10 +559,16 @@ async function readerView(my, id, idx) {
 
   // Thu gọn thanh nghe: còn lại nút phát và nút mở ra ở góc phải; máy này nhớ lựa chọn cho các chương sau.
   const foldBtn = h("button", { class: "quiet fold", type: "button", onclick: () => {
-    const mini = bar.classList.toggle("mini");
+    endFold?.(); // bấm liên tiếp: kết thúc ngay chuyển động đang chạy rồi mới đổi tiếp
+    const mini = !bar.classList.contains("mini");
     try { localStorage.setItem("thugon", mini ? "1" : ""); } catch { /* không lưu được thì vẫn thu gọn */ }
-    labelFold();
+    const settle = () => { bar.classList.toggle("mini", mini); labelFold(); };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return settle();
+    const anims = morphBar(bar, mini);
+    endFold = () => { endFold = null; anims.forEach((a) => a.cancel()); settle(); };
+    anims[0].onfinish = () => endFold?.();
   } }, icon("down"));
+  let endFold = null;
   const labelFold = () => {
     const text = bar.classList.contains("mini") ? "Hiện thanh nghe" : "Ẩn thanh nghe";
     foldBtn.title = text; foldBtn.setAttribute("aria-label", text);

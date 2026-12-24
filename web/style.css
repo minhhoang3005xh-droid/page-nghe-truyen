@@ -136,8 +136,8 @@ form { display: grid; gap: 16px; }
 .controls svg { width: 24px; height: 24px; fill: currentColor; }
 .controls .play svg { width: 30px; height: 30px; }
 .controls { position: relative; }
+.controls .play, .controls .fold { z-index: 1; } /* nằm trên các nút khác khi đang trượt */
 .controls .fold { position: absolute; right: 0; top: 50%; width: 46px; height: 46px; translate: 0 -50%; }
-.fold svg { transition: transform .2s; }
 .player.mini > div { width: max-content; margin-right: 0; padding: 6px; border-radius: 32px; }
 .mini .settings, .mini .controls button:not(.play, .fold) { display: none; }
 .mini .controls { gap: 2px; justify-content: flex-end; }
