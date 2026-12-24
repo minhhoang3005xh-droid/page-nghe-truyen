@@ -142,12 +142,18 @@ async function flushPos() {
 
 // ------------------------------------------------------------------ Đăng nhập, đăng ký
 
+/** Mật khẩu dài ngắn tùy ý được băm thành chuỗi dài cố định trước khi gửi Supabase. Phải trùng với Edge Function. */
+async function derive(username, password) {
+  const data = new TextEncoder().encode(`nghe-truyen:${username}:${password.normalize("NFC")}`);
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function loginView(mode = "login", note = "") {
   top_.replaceChildren(themeButton());
   const signup = mode === "signup";
   const err = h("p", { class: "error", role: "alert" }, note);
   const user = h("input", { name: "username", autocomplete: "username", autocapitalize: "none", spellcheck: false, required: true, maxLength: 30 });
-  const pass = h("input", { name: "password", type: "password", autocomplete: signup ? "new-password" : "current-password", required: true, minLength: 6, maxLength: 72 });
+  const pass = h("input", { name: "password", type: "password", autocomplete: signup ? "new-password" : "current-password", required: true });
   const invite = h("input", { name: "invite", autocomplete: "off", required: true });
   const submit = h("button", { class: "primary" }, signup ? "Tạo tài khoản" : "Đăng nhập");
   const form = h("form", {
@@ -157,7 +163,7 @@ function loginView(mode = "login", note = "") {
       const username = user.value.trim().toLowerCase();
       busy(submit, "Đang xử lý…", async () => {
         if (signup) await api("register", { username, password: pass.value, invite: invite.value });
-        const { error } = await sb.auth.signInWithPassword({ email: `${username}@${EMAIL_DOMAIN}`, password: pass.value });
+        const { error } = await sb.auth.signInWithPassword({ email: `${username}@${EMAIL_DOMAIN}`, password: await derive(username, pass.value) });
         if (error) throw new Error(error.code === "invalid_credentials" ? "Tên đăng nhập hoặc mật khẩu không đúng." : NET);
         await start();
       }, (m) => { err.textContent = m; });
@@ -555,12 +561,12 @@ async function adminView(my) {
           h("td", {}, h("button", { class: "quiet", onclick: () => resetDialog(u) }, "Đặt lại mật khẩu"))))))));
 }
 function resetDialog(u) {
-  const pass = h("input", { autocomplete: "off", spellcheck: false, required: true, minLength: 6, maxLength: 72 });
+  const pass = h("input", { autocomplete: "off", spellcheck: false, required: true });
   const btn = h("button", { class: "primary" }, "Lưu mật khẩu mới");
   const d = dialog(`Mật khẩu mới cho ${u.username}`, h("form", { onsubmit: (e) => {
     e.preventDefault();
     busy(btn, "Đang lưu…", async () => { await api("admin_reset", { user_id: u.user_id, password: pass.value }); d.close(); toast("Đã đặt lại mật khẩu."); });
-  } }, h("label", {}, "Mật khẩu mới (từ 6 ký tự)", pass), btn));
+  } }, h("label", {}, "Mật khẩu mới", pass), btn));
 }
 
 // ------------------------------------------------------------------ Điều hướng

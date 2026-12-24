@@ -2,7 +2,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { makeHandler, openDb } from "./server.ts";
 Deno.env.set("CRAWL_GAP_MS", "0");
-const { handler, parseChapter, listingPath, parseList, parseListing, parseStory, slugFromInput, decode } = await import("../supabase/functions/api/index.ts");
+const { derive, handler, parseChapter, listingPath, parseList, parseListing, parseStory, slugFromInput, decode } = await import("../supabase/functions/api/index.ts");
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -102,18 +102,19 @@ Deno.test("toàn luồng: tài khoản, kéo truyện, tủ sách, đồng bộ,
   };
   const api = (body: unknown, token = "", headers = {}) => post("/functions/v1/api", body, token, headers);
   const rpc = async (name: string, args: unknown, token = "") => (await post(`/rest/v1/rpc/${name}`, args, token));
-  const login = async (u: string, p: string) => (await post("/auth/v1/token?grant_type=password", { email: `${u}@users.nghe-truyen.invalid`, password: p })).data.access_token;
+  const login = async (u: string, p: string) => (await post("/auth/v1/token?grant_type=password", { email: `${u}@users.nghe-truyen.invalid`, password: await derive(u, p) })).data.access_token;
 
   try {
-    await t.step("đăng ký: sai mã mời, tên xấu, mật khẩu ngắn, trùng tên", async () => {
+    await t.step("đăng ký: sai mã mời, tên xấu, mật khẩu trống, trùng tên; mật khẩu 1 ký tự vẫn được", async () => {
       assertEquals((await api({ action: "register", username: "an", password: "123456", invite: "MOI" })).status, 400);
       assertEquals((await api({ action: "register", username: "chu_nha", password: "123456", invite: "sai" })).data.error, "Mã mời không đúng.");
-      assertEquals((await api({ action: "register", username: "chu_nha", password: "123", invite: "MOI" })).status, 400);
+      assertEquals((await api({ action: "register", username: "chu_nha", password: "", invite: "MOI" })).status, 400);
       assertEquals((await api({ action: "register", username: "Chu_Nha", password: "123456", invite: "moi" })).status, 200);
       assertEquals((await api({ action: "register", username: "chu_nha", password: "123456", invite: "MOI" })).data.error, "Tên đăng nhập này đã có người dùng.");
-      assertEquals((await api({ action: "register", username: "khach", password: "abcdef", invite: "MOI" })).status, 200);
+      assertEquals((await api({ action: "register", username: "khach", password: "a", invite: "MOI" })).status, 200);
     });
-    const chu = await login("chu_nha", "123456"), khach = await login("khach", "abcdef");
+    const chu = await login("chu_nha", "123456"), khach = await login("khach", "a");
+      assert(khach);
 
     await t.step("người đầu tiên là quản trị, người sau thì không", async () => {
       assertEquals((await rpc("my_profile", {}, chu)).data.is_admin, true);
@@ -197,7 +198,7 @@ Deno.test("toàn luồng: tài khoản, kéo truyện, tủ sách, đồng bộ,
       const { users } = (await api({ action: "admin_list" }, chu)).data;
       const id = users.find((u: Any) => u.username === "khach").user_id;
       assertEquals((await api({ action: "admin_reset", user_id: id, password: "matkhaumoi" }, chu)).status, 200);
-      assertEquals(await login("khach", "abcdef"), undefined);
+      assertEquals(await login("khach", "a"), undefined);
       assert(await login("khach", "matkhaumoi"));
       assertEquals((await api({ action: "admin_invite", code: "MA-MOI" }, chu)).status, 200);
       assertEquals((await api({ action: "register", username: "khach2", password: "123456", invite: "MOI" })).status, 400);

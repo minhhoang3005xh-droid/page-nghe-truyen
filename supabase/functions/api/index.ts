@@ -212,7 +212,12 @@ function credentials(b: Body) {
   return { username, password };
 }
 function checkPassword(p: string) {
-  if (p.length < 6 || p.length > 72) throw new UserError("Mật khẩu phải từ 6 đến 72 ký tự.");
+  if (!p) throw new UserError("Hãy nhập mật khẩu.");
+}
+/** Supabase đòi mật khẩu 6–72 ký tự, còn web này không giới hạn: gửi sang bản băm dài cố định. Phải trùng với web/app.js. */
+export async function derive(username: string, password: string): Promise<string> {
+  const data = new TextEncoder().encode(`nghe-truyen:${username}:${password.normalize("NFC")}`);
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function register(b: Body) {
@@ -221,11 +226,10 @@ async function register(b: Body) {
   if (String(b.invite ?? "").trim().toUpperCase() !== invite_code.toUpperCase()) throw new UserError("Mã mời không đúng.");
   let user;
   try {
-    user = await supa("/auth/v1/admin/users", { email: `${username}@${EMAIL_DOMAIN}`, password, email_confirm: true });
+    user = await supa("/auth/v1/admin/users", { email: `${username}@${EMAIL_DOMAIN}`, password: await derive(username, password), email_confirm: true });
   } catch (e) {
     const err = e as { status?: number; code?: string };
     if (err.code === "email_exists") throw new UserError("Tên đăng nhập này đã có người dùng.");
-    if (err.code === "weak_password") throw new UserError("Mật khẩu quá yếu, hãy chọn mật khẩu khác.");
     throw e;
   }
   try {
@@ -282,9 +286,10 @@ async function admin(b: Body) {
     return { ok: true };
   }
   const target = String(b.user_id ?? "");
-  if (!/^[0-9a-f-]{36}$/.test(target) || !(await rpc("srv_member", { p_user: target }))) throw new UserError("Không tìm thấy tài khoản.");
+  const member = /^[0-9a-f-]{36}$/.test(target) ? await rpc("srv_member", { p_user: target }) : null;
+  if (!member) throw new UserError("Không tìm thấy tài khoản.");
   checkPassword(String(b.password ?? ""));
-  await supa(`/auth/v1/admin/users/${target}`, { password: b.password }, "PUT");
+  await supa(`/auth/v1/admin/users/${target}`, { password: await derive(member.username, String(b.password)) }, "PUT");
   return { ok: true };
 }
 
