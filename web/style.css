@@ -143,7 +143,9 @@ th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid v
 #toast.on { opacity: 1; }
 
 @media (max-width: 480px) {
-  body { font-size: 16px; }
+  html { font-size: 14.5px; } /* mọi cỡ chữ tính theo rem nên nhỏ lại đồng đều */
+  body { font-size: 15px; }
+  input, select { font-size: 16px; } /* nhỏ hơn 16px thì iPhone tự phóng to khi bấm vào ô */
   #top, #view { padding-inline: 14px; }
   #top { gap: 2px; }
   .cover { width: 74px; height: 104px; }
