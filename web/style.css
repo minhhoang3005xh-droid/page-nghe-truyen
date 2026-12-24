@@ -92,6 +92,7 @@ form { display: grid; gap: 16px; }
 
 /* Tìm truyện */
 .finder { display: grid; gap: 14px; margin-bottom: 20px; }
+.finder .grow { flex-basis: 240px; }
 .finder form { grid-template-columns: 1fr auto; gap: 10px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 500; }
 .check input { width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); }
@@ -153,3 +154,20 @@ th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid v
   .settings .try { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Bảng tài khoản xếp dọc trên điện thoại */
+@media (max-width: 480px) {
+  .cover span { font-size: .72rem; -webkit-line-clamp: 5; }
+  thead { display: none; }
+  tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  td { border: 0; padding: 0; color: var(--muted); font-size: .92rem; }
+  td:first-child { flex-basis: 100%; color: var(--text); font-weight: 600; font-size: 1rem; }
+  td:nth-child(2)::after { content: " truyện"; }
+  td:last-child { margin-left: auto; }
+}
+/* Điện thoại hẹp */
+@media (max-width: 400px) {
+  .brand, #top .quiet { white-space: nowrap; font-size: .92rem; }
+  .brand { gap: 7px; }
+  #top .quiet:not(.theme) { padding-inline: 6px; }
+}
+@media (max-width: 345px) { .brand { font-size: 0; } }
