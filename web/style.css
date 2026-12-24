@@ -67,7 +67,11 @@ form { display: grid; gap: 16px; }
 
 /* Chỗ quay lại: rê chuột, nhấn giữ hoặc chọn bằng bàn phím thì mũi tên trượt ra */
 .back { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-.back::before { content: "←"; display: inline-block; width: 0; opacity: 0; overflow: hidden; vertical-align: bottom; font-weight: 700; color: var(--accent); transition: width .2s ease, opacity .2s ease; }
+.back::before {
+  content: ""; display: inline-block; width: 0; height: 1.15em; opacity: 0; vertical-align: -.2em; background: var(--accent);
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 4l-8 8 8 8'/%3E%3C/svg%3E") left center / 1.15em 1.15em no-repeat;
+  -webkit-mask: var(--shape); mask: var(--shape); transition: width .2s ease, opacity .2s ease;
+}
 .back:hover::before, .back:active::before, .back:focus-visible::before { width: 1.4em; opacity: 1; }
 .home .back.brand::before { display: none; }
 
