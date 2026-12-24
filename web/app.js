@@ -399,12 +399,24 @@ function chapterList(story, list, current) {
     type: "search", placeholder: "Tìm số chương hoặc tên chương", "aria-label": "Tìm chương",
     oninput: () => {
       const q = find.value.trim().toLowerCase();
+      range.value = ""; // tìm chữ thì tìm trong toàn bộ truyện
       [...ul.children].forEach((li, i) => {
         li.hidden = q !== "" && (/^\d+$/.test(q) ? !new RegExp(`(^|\\D)${q}(\\D|$)`).test(list[i][1]) : !list[i][1].toLowerCase().includes(q));
       });
     },
   });
-  return h("div", {}, find, ul);
+  // Lọc theo khoảng 1–99, 100–199, 200–299…
+  const last = list.at(-1)?.[0] ?? 0;
+  const range = h("select", {
+    "aria-label": "Khoảng chương", hidden: last < 100,
+    onchange: () => {
+      find.value = "";
+      [...ul.children].forEach((li, i) => { li.hidden = range.value !== "" && Math.floor(list[i][0] / 100) !== Number(range.value); });
+      ul.closest("dialog")?.scrollTo(0, 0);
+    },
+  }, h("option", { value: "" }, "Tất cả"),
+    Array.from({ length: Math.floor(last / 100) + 1 }, (_, n) => h("option", { value: n }, n * 100 === last ? `${last}` : `${n * 100 || 1}–${Math.min(n * 100 + 99, last)}`)));
+  return h("div", {}, h("div", { class: "pickers" }, find, range), ul);
 }
 async function storyView(my, id) {
   await flushPos();
@@ -444,6 +456,7 @@ const player = createPlayer(audio, {
   status(text) { if (ui) ui.status.textContent = text; },
   error: toast,
   para(n) { ui?.onPara(n); },
+  progress(part) { ui?.onProgress(part); },
   ended() { ui?.onEnded(); },
 });
 
@@ -475,7 +488,7 @@ function morphBar(bar, closing) {
     const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2], [a, b] = [mid(full[i]), mid(small[i])];
     return el.animate({ transform: ["none", `translate(${b[0] - a[0] - dx}px, ${b[1] - a[1]}px) scale(${small[i].width / full[i].width})`] }, opts);
   };
-  const others = [...bar.querySelectorAll(".controls > *, .settings > *, .status")].filter((e) => e !== play && e !== fold);
+  const others = [...bar.querySelectorAll(".controls > *, .settings > *, .status, .progress")].filter((e) => e !== play && e !== fold);
   return [
     box.animate({
       clipPath: ["inset(-30px -30px -30px -30px round 50px)", `inset(${full[0].height - small[0].height}px 0px 0px ${full[0].width - small[0].width}px round 32px)`],
@@ -588,11 +601,28 @@ async function readerView(my, id, idx) {
 
   const sleepBtn = h("button", { class: "sleep", type: "button", onclick: sleepDialog }, icon("clock"));
 
+  // Thanh tiến độ chương: đang kéo thì chỉ hiện số, thả tay mới tua
+  let dragging = false, autoScroll = 0;
+  const percent = h("span", { class: "percent" });
+  const seek = h("input", {
+    type: "range", min: 0, max: 1000, value: 0, "aria-label": "Tiến độ chương",
+    oninput: () => { dragging = true; drawProgress(seek.value / 1000); },
+    onchange: () => { dragging = false; player.seekTo(seek.value / 1000); save(); },
+  });
+  const drawProgress = (part) => {
+    const text = `${Math.round(part * 100)}%`;
+    seek.value = Math.round(part * 1000);
+    seek.style.setProperty("--p", `${part * 100}%`);
+    seek.setAttribute("aria-valuetext", text); percent.textContent = text;
+  };
+
   ui = {
+    onProgress(part) { if (!dragging) drawProgress(part); },
     play: playBtn, status, pause, sleep: sleepBtn,
     onPara(n) {
       const changed = n !== para;
       para = n; mark();
+      autoScroll = Date.now() + 1200;
       if (!document.hidden) els[n].scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       if (changed && Date.now() - sentAt > 5000) save();
       if (player.remaining() <= 12 && idx < s.total && nextUp?.key !== `${id}/${idx + 1}`) {
@@ -636,6 +666,7 @@ async function readerView(my, id, idx) {
   };
   const bar = h("section", { class: "player", "aria-label": "Trình phát" }, h("div", {},
     status,
+    h("div", { class: "progress" }, seek, percent),
     h("div", { class: "controls" }, prevBtn({ "aria-label": "Chương trước" }, icon("prev")), playBtn, nextBtn({ "aria-label": "Chương sau" }, icon("next")), foldBtn),
     h("div", { class: "settings" }, pickBtn, h("span", { class: "voice" }, icon("voice"), voiceSel), h("button", { class: "try", onclick: () => { if (player.playing) pause(); player.sample(voiceSel.value); } }, "Nghe thử"), rateSel, sleepBtn)));
   try { bar.classList.toggle("mini", localStorage.getItem("thugon") === "1"); } catch { /* bị chặn lưu trữ */ }
@@ -669,7 +700,7 @@ async function readerView(my, id, idx) {
   let touched = false, scrollTimer = 0;
   const touch = () => { touched = true; };
   const onScroll = () => {
-    if (!touched || moved) return;
+    if (!touched || moved || Date.now() < autoScroll) return; // bỏ qua lúc trang tự cuộn
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
       const n = els.findIndex((e) => e.getBoundingClientRect().bottom > 80);

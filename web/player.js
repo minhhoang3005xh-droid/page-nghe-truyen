@@ -81,10 +81,11 @@ function synth(voice, text, onProgress) {
 // ------------------------------------------------------------------ Bộ phát
 
 /**
- * on: { state(playing), para(n), status(text), ended(), error(message) }
+ * on: { state(playing), para(n), progress(0..1), status(text), ended(), error(message) }
  */
 export function createPlayer(audio, on) {
   let chunks = [], pos = 0, playing = false, run = 0;
+  let starts = [0]; // số ký tự đứng trước từng câu, để tính đã nghe bao nhiêu phần chương
   let voice = VOICES[0], rate = 1;
   let ready = null; // câu đang nằm trong thẻ audio, để tiếp tục đúng giữa câu
   const cache = new Map(); // "chương|câu" -> { url, cancel }
@@ -108,6 +109,20 @@ export function createPlayer(audio, on) {
     return cache.get(k).url;
   }
 
+  function report() {
+    const total = starts.at(-1), n = Math.min(pos, chunks.length);
+    const inside = n < chunks.length && ready === `${key}|${pos}` && audio.duration > 0 ? Math.min(1, audio.currentTime / audio.duration) : 0;
+    on.progress(total ? (starts[n] + inside * ((starts[n + 1] ?? total) - starts[n])) / total : 0);
+  }
+  audio.addEventListener("timeupdate", () => { if (playing) report(); });
+
+  function goTo(n) {
+    stopSound(); pos = n; ready = null;
+    on.para(chunks[n].para);
+    report();
+    if (playing) step();
+  }
+
   function stopSound() {
     run++;
     audio.pause();
@@ -116,8 +131,9 @@ export function createPlayer(audio, on) {
 
   async function step() {
     const my = ++run;
-    if (pos >= chunks.length) { playing = false; ready = null; on.state(false); on.ended(); return; }
+    if (pos >= chunks.length) { playing = false; ready = null; report(); on.state(false); on.ended(); return; }
     on.para(chunks[pos].para);
+    report();
     if (voice.device) return speakDevice(my);
     const current = prepare(key, chunks, pos);
     for (let n = pos + 1; n < Math.min(pos + AHEAD, chunks.length); n++) prepare(key, chunks, n);
@@ -185,7 +201,10 @@ export function createPlayer(audio, on) {
       key = chapterKey; ready = null;
       chunks = toChunks(paras);
       pos = Math.max(0, chunks.findIndex((c) => c.para >= para));
+      starts = [0];
+      for (const c of chunks) starts.push(starts.at(-1) + c.text.length);
       drop((k) => k.startsWith(key + "|"));
+      report();
       if (playing) step();
     },
     /** Tạo sẵn vài câu đầu của chương sau để chuyển chương không bị khựng. */
@@ -197,10 +216,13 @@ export function createPlayer(audio, on) {
     remaining() { return chunks.length - pos; },
     seek(para) {
       const n = chunks.findIndex((c) => c.para >= para);
-      if (n < 0) return;
-      stopSound(); pos = n; ready = null;
-      on.para(chunks[n].para);
-      if (playing) step();
+      if (n >= 0) goTo(n);
+    },
+    /** Tua tới một phần của chương (0..1), bắt đầu từ đầu câu gần nhất phía trước. */
+    seekTo(part) {
+      if (!chunks.length) return;
+      const at = part * starts.at(-1);
+      goTo(Math.max(0, starts.slice(0, -1).findLastIndex((s) => s <= at)));
     },
     setVoice(id) {
       const next = findVoice(id);
