@@ -626,7 +626,7 @@ async function readerView(my, id, idx) {
       autoScroll = Date.now() + 1200;
       if (!document.hidden) els[n].scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       if (changed && Date.now() - sentAt > 5000) save();
-      if (player.remaining() <= 12 && idx < s.total && nextUp?.key !== `${id}/${idx + 1}`) {
+      if (player.wantsNext() && idx < s.total && nextUp?.key !== `${id}/${idx + 1}`) {
         const k = `${id}/${idx + 1}`, promise = loadChapter(id, idx + 1);
         nextUp = { key: k, promise };
         promise.then((x) => { if (x && nextUp?.key === k) player.preload(k, x.paras); }, () => { if (nextUp?.key === k) nextUp = null; });
