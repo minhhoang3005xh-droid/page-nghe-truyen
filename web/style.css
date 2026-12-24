@@ -131,7 +131,7 @@ dialog .chapters li { scroll-margin-top: 76px; }
 .chapters .bad { color: var(--danger); }
 
 /* Màn đọc */
-.reader { max-width: 720px; margin: 0 auto; padding-bottom: 240px; }
+.reader { max-width: 720px; margin: 0 auto; padding-bottom: 180px; }
 .crumb .back { padding: 12px 8px 12px 0; }
 .crumb { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .text { font: 1.22rem/1.85 var(--read); }
@@ -191,7 +191,7 @@ dialog .head { margin-top: 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
 
-#toast { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 10; max-width: 90vw; width: max-content; padding: 14px 20px; border-radius: 18px; background: var(--text); color: var(--bg); opacity: 0; pointer-events: none; transition: opacity .25s; }
+#toast { position: fixed; left: 50%; bottom: 164px; transform: translateX(-50%); z-index: 10; max-width: 90vw; width: max-content; padding: 14px 20px; border-radius: 18px; background: var(--text); color: var(--bg); opacity: 0; pointer-events: none; transition: opacity .25s; }
 #toast.on { opacity: 1; }
 
 @media (max-width: 480px) {
@@ -227,6 +227,20 @@ th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid v
   #top .quiet:not(.theme) { padding-inline: 6px; }
 }
 @media (max-width: 345px) { .brand { font-size: 0; } }
+
+/* Màn rộng: nút phát, thanh tiến độ và nút ẩn chung một hàng, hàng dưới là chọn giọng */
+@media (min-width: 480.02px) and (min-height: 480.02px) {
+  .player:not(.mini) > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; }
+  .player:not(.mini) .status, .player:not(.mini) .settings { flex-basis: 100%; }
+  .player:not(.mini) .controls { display: contents; }
+  .player:not(.mini) .controls button { width: 40px; height: 40px; min-height: 0; order: 1; }
+  .player:not(.mini) .controls .play { width: 50px; height: 50px; }
+  .player:not(.mini) .controls svg { width: 20px; height: 20px; }
+  .player:not(.mini) .controls .play svg { width: 24px; height: 24px; }
+  .player:not(.mini) .progress { flex: 1; min-width: 0; margin-left: 8px; order: 2; }
+  .player:not(.mini) .controls .fold { position: static; translate: none; order: 3; }
+  .player .settings { order: 4; }
+}
 
 /* Màn điện thoại: nhường tối đa chỗ cho nội dung. Thanh nghe dồn một hàng, chọn giọng thu thành icon.
    Áp dụng cả khi xoay ngang, vì lúc đó màn rất thấp. */
