@@ -14,8 +14,10 @@ create table if not exists public.app_config (
   invite_code   text not null default upper(substr(md5(gen_random_uuid()::text), 1, 8)),
   cron_secret   text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
   function_url  text,
+  function_key  text, -- khóa công khai (anon) để lịch chạy nền qua được cổng Verify JWT
   crawl_lease   timestamptz not null default '-infinity'
 );
+alter table public.app_config add column if not exists function_key text;
 insert into public.app_config (id) values (1) on conflict do nothing;
 
 create table if not exists public.profiles (
@@ -171,13 +173,14 @@ language sql security definer set search_path = '' as $$
 $$;
 
 -- Người đăng ký đầu tiên là quản trị. Khóa dòng cấu hình để hai người đăng ký cùng lúc không cùng thành quản trị.
-create or replace function public.srv_add_profile(p_user uuid, p_username text, p_url text) returns void
+drop function if exists public.srv_add_profile(uuid, text, text);
+create or replace function public.srv_add_profile(p_user uuid, p_username text, p_url text, p_key text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform 1 from public.app_config where id = 1 for update;
   insert into public.profiles (user_id, username, is_admin)
   values (p_user, p_username, not exists (select 1 from public.profiles));
-  update public.app_config set function_url = p_url where id = 1;
+  update public.app_config set function_url = p_url, function_key = p_key where id = 1;
 end $$;
 
 create or replace function public.srv_member(p_user uuid) returns json
@@ -290,7 +293,8 @@ begin
   if c.function_url is null or c.crawl_lease > now()
      or not exists (select 1 from public.stories where crawl_state in ('listing', 'crawling')) then return; end if;
   perform net.http_post(url := c.function_url, body := '{"action":"tick"}'::jsonb,
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', c.cron_secret),
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || coalesce(c.function_key, ''), 'x-cron-secret', c.cron_secret),
     timeout_milliseconds := 5000);
 end $$;
 

@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-control-regex
 // Edge Function "api": đăng ký, tìm truyện, tạo truyện, kéo chương và quản trị.
-// Phải tắt "Verify JWT" cho hàm này vì đăng ký và lịch chạy nền không có phiên đăng nhập;
-// hàm tự kiểm tra quyền ở từng action.
+// Giữ BẬT "Verify JWT": cổng của Supabase kiểm tra khóa công khai trong header apikey/Authorization.
+// Phiên của người dùng gửi ở header x-user-token và hàm tự kiểm tra quyền ở từng action.
 
 const SITE = "https://truyenfull.live";
 const UA = "NgheTruyen/1.0";
@@ -229,7 +229,7 @@ async function register(b: Body) {
     throw e;
   }
   try {
-    await rpc("srv_add_profile", { p_user: user.id, p_username: username, p_url: `${base()}/functions/v1/api` });
+    await rpc("srv_add_profile", { p_user: user.id, p_username: username, p_url: `${base()}/functions/v1/api`, p_key: Deno.env.get("SUPABASE_ANON_KEY") ?? "" });
   } catch (e) {
     await supa(`/auth/v1/admin/users/${user.id}`, undefined, "DELETE"); // không để lại tài khoản dở dang
     throw e;
@@ -288,7 +288,7 @@ async function admin(b: Body) {
   return { ok: true };
 }
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-user-token", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 export async function handler(req: Request): Promise<Response> {
@@ -302,7 +302,7 @@ export async function handler(req: Request): Promise<Response> {
       background(crawl());
       return reply({ ok: true });
     }
-    const token = req.headers.get("authorization")?.replace(/^Bearer /i, "") ?? "";
+    const token = req.headers.get("x-user-token") ?? "";
     const user = token ? await supa("/auth/v1/user", undefined, "GET", token).catch(() => null) : null;
     const member = user?.id ? await rpc("srv_member", { p_user: user.id }) : null;
     if (!member) return reply({ error: "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại." }, 401);

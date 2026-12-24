@@ -97,7 +97,7 @@ Deno.test("toàn luồng: tài khoản, kéo truyện, tủ sách, đồng bộ,
 
   const B = Deno.env.get("SUPABASE_URL")!;
   const post = async (path: string, body: unknown, token = "", headers = {}) => {
-    const r = await fetch(B + path, { method: "POST", headers: { authorization: `Bearer ${token}`, ...headers }, body: JSON.stringify(body) });
+    const r = await fetch(B + path, { method: "POST", headers: { authorization: `Bearer ${token}`, "x-user-token": token, ...headers }, body: JSON.stringify(body) });
     return { status: r.status, data: await r.json() as Any };
   };
   const api = (body: unknown, token = "", headers = {}) => post("/functions/v1/api", body, token, headers);

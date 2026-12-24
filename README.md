@@ -21,7 +21,7 @@ công cụ tìm kiếm lập chỉ mục.
 
 1. Tạo project tại supabase.com, vùng Singapore.
 2. **SQL Editor**: dán toàn bộ `supabase/schema.sql`, bấm Run. Kết quả hiện ra **mã mời**.
-3. **Edge Functions**: tạo hàm tên `api`, dán `supabase/functions/api/index.ts`, **tắt "Verify JWT"**, rồi Deploy.
+3. **Edge Functions**: tạo hàm tên `api`, dán `supabase/functions/api/index.ts`, rồi Deploy (giữ nguyên "Verify JWT" đang bật).
 4. Điền Project URL và khóa công khai (publishable/anon) vào `web/config.js`, đẩy lên GitHub.
 
 Không bao giờ đưa khóa `service_role`/secret hoặc mật khẩu cơ sở dữ liệu vào repo.

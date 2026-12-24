@@ -90,7 +90,7 @@ async function api(action, args = {}) {
   try {
     res = await fetch(`${SUPABASE_URL}/functions/v1/api`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: `Bearer ${await token()}` },
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, "x-user-token": await token() },
       body: JSON.stringify({ action, ...args }),
     });
     data = await res.json();
@@ -101,7 +101,7 @@ async function api(action, args = {}) {
 async function token() {
   const { data } = await sb.auth.getSession(); // tự làm mới khi sắp hết hạn
   session = data.session;
-  return session?.access_token ?? SUPABASE_KEY;
+  return session?.access_token ?? "";
 }
 /** Chạy một việc khi bấm nút: khóa nút trong lúc chờ, báo lỗi nếu hỏng. */
 async function busy(btn, label, work, onError = toast) {
