@@ -399,23 +399,27 @@ function chapterList(story, list, current) {
     type: "search", placeholder: "Tìm số chương hoặc tên chương", "aria-label": "Tìm chương",
     oninput: () => {
       const q = find.value.trim().toLowerCase();
-      range.value = ""; // tìm chữ thì tìm trong toàn bộ truyện
       [...ul.children].forEach((li, i) => {
         li.hidden = q !== "" && (/^\d+$/.test(q) ? !new RegExp(`(^|\\D)${q}(\\D|$)`).test(list[i][1]) : !list[i][1].toLowerCase().includes(q));
       });
     },
   });
-  // Lọc theo khoảng 1–99, 100–199, 200–299…
+  // Nhảy tới đầu khoảng 1–99, 100–199, 200–299…; danh sách vẫn giữ đủ mọi chương
   const last = list.at(-1)?.[0] ?? 0;
   const range = h("select", {
-    "aria-label": "Khoảng chương", hidden: last < 100,
+    "aria-label": "Đi tới khoảng chương", hidden: last < 100,
     onchange: () => {
+      const li = ul.children[list.findIndex(([idx]) => idx >= Number(range.value))];
+      range.value = ""; // để chọn lại đúng khoảng vừa rồi vẫn nhảy
       find.value = "";
-      [...ul.children].forEach((li, i) => { li.hidden = range.value !== "" && Math.floor(list[i][0] / 100) !== Number(range.value); });
-      ul.closest("dialog")?.scrollTo(0, 0);
+      for (const e of ul.children) e.hidden = false;
+      if (!li) return;
+      const jump = () => li.scrollIntoView({ block: "start" });
+      jump(); requestAnimationFrame(jump); // các dòng ngoài màn hình chỉ có chiều cao ước lượng, nên căn lại sau khi vẽ
+      li.classList.add("flash"); setTimeout(() => li.classList.remove("flash"), 1600);
     },
-  }, h("option", { value: "" }, "Tất cả"),
-    Array.from({ length: Math.floor(last / 100) + 1 }, (_, n) => h("option", { value: n }, n * 100 === last ? `${last}` : `${n * 100 || 1}–${Math.min(n * 100 + 99, last)}`)));
+  }, h("option", { value: "" }, "Đi tới…"),
+    Array.from({ length: Math.floor(last / 100) + 1 }, (_, n) => h("option", { value: n * 100 || 1 }, n * 100 === last ? `${last}` : `${n * 100 || 1}–${Math.min(n * 100 + 99, last)}`)));
   return h("div", {}, h("div", { class: "pickers" }, find, range), ul);
 }
 async function storyView(my, id) {
