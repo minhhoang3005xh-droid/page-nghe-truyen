@@ -4,6 +4,9 @@ const PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN
 const VIVOS = PIPER + "vivos/x_low/vi_VN-vivos-x_low.onnx";
 export const VOICES = [
   { id: "vais1000", name: "Nữ – rõ nét (tải 63 MB)", url: PIPER + "vais1000/medium/vi_VN-vais1000-medium.onnx" },
+  // VAIS-1000: giọng nữ miền Bắc thu phòng thu; nâng cao độ 15%
+  { id: "nu-cao-bac", name: "Nữ – cao, giọng Bắc (tải 63 MB)", url: PIPER + "vais1000/medium/vi_VN-vais1000-medium.onnx",
+    tune: { pitch: 1.15, slow: 1.04, noise: 0.4 } },
   { id: "ngot-ngao", name: "Nữ – ngọt ngào (tải 63 MB)", url: PIPER + "vais1000/medium/vi_VN-vais1000-medium.onnx",
     tune: { pitch: 1.05, slow: 1.08, noise: 0.4, rhythm: 0.25, soft: 0.4 } },
   { id: "25hours", name: "Nữ – nhẹ nhàng (tải 63 MB)", url: PIPER + "25hours_single/low/vi_VN-25hours_single-low.onnx" },
