@@ -458,7 +458,7 @@ const player = createPlayer(audio, {
   error: toast,
   para(n) { ui?.onPara(n); },
   progress(part) { ui?.onProgress(part); },
-  ended() { ui?.onEnded(); },
+  ended() { return ui ? ui.onEnded() : keepPlaying; }, // ui trống là đang mở chương khác: giữ tiếng chờ chương đó
 });
 
 function savePrefs() {
@@ -568,7 +568,7 @@ async function readerView(my, id, idx) {
   if (my !== nav) return;
   if (!s || !c) { player.stop(); return show(notFound()); }
 
-  let para = s.idx === idx ? Math.min(s.para, c.paras.length - 1) : 0;
+  let para = player.live(key) ? player.para : s.idx === idx ? Math.min(s.para, c.paras.length - 1) : 0;
   let sentAt = 0, moved = false;
   const go = (n) => { if (n >= 1 && n <= s.total) location.hash = `#/t/${id}/${n}`; };
   const els = c.paras.map((t, n) => h(n ? "p" : "h1", { onclick: () => { if (!String(getSelection())) player.seek(n); } }, t));
@@ -596,7 +596,7 @@ async function readerView(my, id, idx) {
   const playBtn = h("button", { class: "play primary", "aria-label": player.playing ? "Tạm dừng" : "Phát", onclick: () => (player.playing ? pause() : play()) }, icon(player.playing ? "pause" : "play"));
   const status = h("p", { class: "status", role: "status" });
   const play = () => { moved = true; player.play(); };
-  const pause = () => { player.pause(); save(); };
+  const pause = () => { keepPlaying = false; player.pause(); save(); };
   const nextBtn = (attrs, ...kids) => h("button", { ...attrs, disabled: idx >= s.total, onclick: () => go(idx + 1) }, ...kids);
   const prevBtn = (attrs, ...kids) => h("button", { ...attrs, disabled: idx <= 1, onclick: () => go(idx - 1) }, ...kids);
 
@@ -635,9 +635,13 @@ async function readerView(my, id, idx) {
     onEnded() {
       if (sleepChapter) {
         setSleep(0); toast("Đã ngừng nghe khi hết chương.");
-        return idx < s.total ? go(idx + 1) : save(); // mở sẵn chương sau, không tự phát
+        if (idx < s.total) go(idx + 1); else save(); // mở sẵn chương sau, không tự phát
+        return null;
       }
-      if (idx < s.total) { keepPlaying = true; go(idx + 1); } else { save(); toast("Bạn đã nghe hết các chương hiện có."); }
+      if (idx >= s.total) { save(); toast("Bạn đã nghe hết các chương hiện có."); return null; }
+      keepPlaying = true; go(idx + 1);
+      ui = null; // bộ phát đọc luôn chương sau, đừng ghi vị trí của nó vào chương này
+      return `${id}/${idx + 1}`;
     },
   };
 
@@ -688,6 +692,7 @@ async function readerView(my, id, idx) {
   if (para) els[para].scrollIntoView({ block: "center" }); else scrollTo(0, 0);
   player.load(key, c.paras, para);
   if (keepPlaying && !player.playing) play();
+  moved ||= player.playing;
   keepPlaying = false;
   save();
 

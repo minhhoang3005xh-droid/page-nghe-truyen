@@ -20,7 +20,17 @@ export const VOICES = [
 ];
 export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const WAV_HEAD = 44; // số byte phần đầu file WAV do tts-worker.js tạo
-const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+let silenceUrl = "";
+/** Hai giây im lặng (WAV 8 kHz). */
+function silence() {
+  if (silenceUrl) return silenceUrl;
+  const rate = 8000, size = rate * 2 * 2, v = new DataView(new ArrayBuffer(WAV_HEAD + size));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + size, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, size, true);
+  return silenceUrl = URL.createObjectURL(new Blob([v.buffer], { type: "audio/wav" }));
+}
 
 /** Giọng tiếng Việt có sẵn trên thiết bị. */
 export function deviceVoices() {
@@ -81,7 +91,7 @@ function synth(voice, text, onProgress) {
 // ------------------------------------------------------------------ Bộ phát
 
 /**
- * on: { state(playing), para(n), progress(0..1), status(text), ended(), error(message) }
+ * on: { state(playing), para(n), progress(0..1), status(text), ended() -> khóa chương nghe tiếp, error(message) }
  */
 export function createPlayer(audio, on) {
   let chunks = [], pos = 0, playing = false, run = 0;
@@ -91,7 +101,7 @@ export function createPlayer(audio, on) {
   // File đang nằm trong thẻ audio gồm nhiều câu ghép liền: { key, from, to, begins: giây bắt đầu của từng câu }.
   // Đổi file lúc khóa màn hình nghe khựng một nhịp, nên mỗi file gom hết các câu đã tạo xong.
   let file = null, fileUrl = "";
-  const made = new Map(); // "chương|câu" -> { blob, seconds }
+  const made = new Map(); // "chương|câu" -> { blob, head: phần đầu file WAV, seconds }
   const making = new Map(); // "chương|câu" -> việc đang giao cho bộ tạo giọng
   let waiter = null; // { k, resolve, reject }: câu đang phải chờ để phát
 
@@ -127,10 +137,10 @@ export function createPlayer(audio, on) {
     making.set(k, job);
     try {
       const blob = await job.promise;
-      const bytesPerSecond = new DataView(await blob.slice(0, WAV_HEAD).arrayBuffer()).getUint32(28, true);
+      const head = await blob.slice(0, WAV_HEAD).arrayBuffer();
       if (making.get(k) !== job) return; // đã hủy vì tua hoặc đổi giọng
-      const seconds = (blob.size - WAV_HEAD) / bytesPerSecond;
-      making.delete(k); made.set(k, { blob, seconds });
+      const seconds = (blob.size - WAV_HEAD) / new DataView(head).getUint32(28, true);
+      making.delete(k); made.set(k, { blob, head, seconds });
       timed.chars += text.length; timed.seconds += seconds;
       if (waiter?.k === k) { waiter.resolve(); waiter = null; }
       pump();
@@ -141,16 +151,16 @@ export function createPlayer(audio, on) {
       else if (waiter) pump();
     }
   }
-  const need = (k) => made.has(k) ? Promise.resolve() : new Promise((resolve, reject) => { waiter = { k, resolve, reject }; });
+  const need = (k) => new Promise((resolve, reject) => { waiter = { k, resolve, reject }; });
 
   /** Ghép các câu liền nhau đã tạo xong, bắt đầu từ câu hiện tại, thành một file WAV. */
-  async function join() {
+  function join() {
     const parts = [], begins = [0], from = pos, of = key;
     for (let n = from; made.has(`${of}|${n}`); n++) {
       const { blob, seconds } = made.get(`${of}|${n}`);
       parts.push(blob); begins.push(begins.at(-1) + seconds);
     }
-    const head = new DataView(await parts[0].slice(0, WAV_HEAD).arrayBuffer());
+    const head = new DataView(made.get(`${of}|${from}`).head.slice(0));
     const size = parts.reduce((sum, b) => sum + b.size - WAV_HEAD, 0);
     head.setUint32(4, 36 + size, true); head.setUint32(40, size, true);
     const blob = new Blob([head.buffer, ...parts.map((b) => b.slice(WAV_HEAD))], { type: "audio/wav" });
@@ -218,35 +228,66 @@ export function createPlayer(audio, on) {
   function stopSound() {
     run++;
     waiter = null;
-    audio.pause();
+    if (!playing) audio.pause(); // đang nghe thì để step() đổi thẳng sang tiếng khác, xem hold()
     globalThis.speechSynthesis?.cancel();
   }
 
-  async function step() {
+  /**
+   * Phát lặp một đoạn im lặng trong lúc chờ (tạo giọng, tải chương). Web chạy nền mà ngắt tiếng là iPhone
+   * cho trang ngủ luôn, phải mở lại web mới chạy tiếp; vì vậy khi đang nghe thì thẻ audio không được dừng.
+   */
+  function hold() {
+    file = null;
+    audio.onended = null;
+    audio.loop = true;
+    audio.src = silence();
+    audio.play().catch(() => {});
+  }
+
+  function step() {
     const my = ++run;
-    if (pos >= chunks.length) { playing = false; file = null; report(); on.state(false); on.ended(); return; }
+    waiter = null;
+    if (pos >= chunks.length) return finish();
     on.para(chunks[pos].para);
     report();
     if (voice.device) { tellSystem(); return speakDevice(my); }
+    const k = `${key}|${pos}`;
+    if (made.has(k)) return begin(my); // có sẵn thì đổi file ngay trong sự kiện "hết file", không hở nhịp nào
+    hold();
     const slow = setTimeout(() => { if (my === run) on.status("Đang chuẩn bị giọng đọc…"); }, 400);
-    let joined;
-    try {
-      const wait = need(`${key}|${pos}`);
-      pump();
-      await wait;
-      if (my !== run) return;
-      joined = await join();
-    } catch (e) {
+    need(k).then(() => { clearTimeout(slow); if (my === run) begin(my); }, (e) => {
+      clearTimeout(slow);
       if (my === run) { pause(); on.error(`${e.message}. Kiểm tra mạng rồi bấm phát lại, hoặc chọn giọng khác.`); }
-      return;
-    } finally { clearTimeout(slow); }
-    if (my !== run) return;
+    });
+    pump();
+  }
+
+  function begin(my) {
+    const joined = join(), old = fileUrl;
     on.status("");
-    const old = fileUrl;
     file = joined.file;
+    audio.loop = false;
     audio.src = fileUrl = URL.createObjectURL(joined.blob);
     if (old) URL.revokeObjectURL(old);
     startAudio(my);
+  }
+
+  /** Hết chương: on.ended() trả về khóa của chương cần nghe tiếp, hoặc không có gì thì dừng. */
+  function finish() {
+    file = null;
+    report();
+    const more = on.ended();
+    if (!more) { playing = false; audio.pause(); on.state(false); return; }
+    // Đã có chữ của chương sau thì đọc luôn, màn hình mở chương theo sau; chưa có thì giữ tiếng chờ load()
+    if (next?.key === more) { open(next.key, next.chunks, 0); step(); }
+    else if (!voice.device) hold();
+  }
+
+  function open(chapterKey, list, at) {
+    key = chapterKey; chunks = list; pos = at; file = next = null;
+    starts = [0];
+    for (const c of chunks) starts.push(starts.at(-1) + c.text.length);
+    forget((k) => k.startsWith(key + "|"));
   }
 
   function startAudio(my) {
@@ -262,6 +303,7 @@ export function createPlayer(audio, on) {
 
   function speakDevice(my) {
     file = null;
+    audio.pause();
     on.status("");
     const u = new SpeechSynthesisUtterance(chunks[pos].text);
     u.voice = voice.device; u.lang = voice.device.lang; u.rate = rate;
@@ -277,8 +319,8 @@ export function createPlayer(audio, on) {
     playing = true;
     on.state(true);
     if (!voice.device && covers(pos) && !audio.ended) return startAudio(++run);
-    // iPhone chỉ cho phát khi có thao tác bấm: phát một đoạn im lặng ngay lúc bấm để mở khóa.
-    if (!voice.device) { file = null; audio.onended = null; audio.src = SILENCE; audio.play().catch(() => {}); }
+    // iPhone chỉ cho phát khi có thao tác bấm, nên phải có tiếng ngay trong lượt bấm.
+    // Câu chưa có sẵn thì step() gọi hold(), có sẵn thì phát luôn, đều nằm trong lượt bấm này.
     step();
   }
   function pause() {
@@ -294,14 +336,14 @@ export function createPlayer(audio, on) {
     get playing() { return playing; },
     get para() { return chunks[Math.min(pos, chunks.length - 1)]?.para ?? 0; },
     play, pause,
+    /** Đang đọc đúng chương này. */
+    live(chapterKey) { return playing && key === chapterKey && pos < chunks.length; },
     load(chapterKey, paras, para) {
+      // Hết chương trước nên bộ phát đã tự đọc sang chương này: giữ nguyên, chỉ báo lại vị trí cho màn hình mới
+      if (this.live(chapterKey)) { on.para(chunks[pos].para); report(); tellSystem(); return; }
       stopSound();
-      key = chapterKey; file = next = null;
-      chunks = toChunks(paras);
-      pos = Math.max(0, chunks.findIndex((c) => c.para >= para));
-      starts = [0];
-      for (const c of chunks) starts.push(starts.at(-1) + c.text.length);
-      forget((k) => k.startsWith(key + "|"));
+      const list = toChunks(paras);
+      open(chapterKey, list, Math.max(0, list.findIndex((c) => c.para >= para)));
       report(); tellSystem();
       if (playing) step();
     },
@@ -359,17 +401,17 @@ export function createPlayer(audio, on) {
         speechSynthesis.cancel(); speechSynthesis.speak(u);
         return;
       }
-      audio.onended = null; audio.src = SILENCE; audio.play().catch(() => {});
+      hold();
       on.status("Đang chuẩn bị giọng đọc…");
       try {
         const blob = await synth(v, text, (got, total) => my === run && on.status(`Đang tải giọng đọc lần đầu… ${total ? Math.round((got / total) * 100) : 0}%`)).promise;
         if (my !== run) return;
         on.status("");
         const url = URL.createObjectURL(blob);
-        audio.src = url; audio.defaultPlaybackRate = audio.playbackRate = rate;
+        audio.loop = false; audio.src = url; audio.defaultPlaybackRate = audio.playbackRate = rate;
         audio.onended = () => URL.revokeObjectURL(url);
         await audio.play();
-      } catch (e) { if (my === run) { on.status(""); on.error(e.message); } }
+      } catch (e) { if (my === run) { audio.pause(); on.status(""); on.error(e.message); } }
     },
   };
 }
